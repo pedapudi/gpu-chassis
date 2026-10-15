@@ -9,6 +9,7 @@ from sheetmetal import bounds
 from mounting_hardware import cyl
 from audit_fastener_access import screw_geometry
 from validate_manufacturing_revision import overlap,BOUND_CACHE
+import fabricator
 
 
 def run(folder):
@@ -19,7 +20,9 @@ def run(folder):
     bar=next(p for p in parts if p['name']=='Removable_chassis_crossbar')
     wall=next(p for p in parts if p['name'].startswith(('U_shaped_body_','Upper_module_U_body_')))
     screws=[p for p in parts if p['name'].startswith('Front_frame_M3x12_')]
-    nuts=[p for p in parts if p.get('catalog')=='95185A530']
+    report=json.loads((folder/'manufacturing-changes.json').read_text())
+    scs=fabricator.from_report(report)=='sendcutsend'
+    nuts=[p for p in parts if p.get('catalog') in ('95185A530','SCS S-M3-0')]
     reach=[]
     for p in screws:
         g=screw_geometry(p);cx,_,cz=g['centre']
@@ -56,7 +59,8 @@ def run(folder):
         assert abs(overlap(cyl(x,180,z,2.24,1.5,(1,0,0)),wall['shape'])-3.141592653589793*2.24**2*1.5)<.001
     gpu_front=min(bounds(p['shape'])[1] for p in parts if p['group']=='gpus')
     clearance=gpu_front-bounds(bar['shape'])[4]
-    assert abs(clearance-37.2)<1e-5
+    expected=report['service_crossbar']['crossbar_to_GPU_nose_y_clearance_mm'] if scs else 37.2
+    assert abs(clearance-expected)<1e-5
     assert abs(bounds(mesh['shape'])[4]+3.8)<1e-6
     assert abs(bounds(frame['shape'])[1]+6.2144)<1e-6
     assert len(screws)==(5 if folder.name.startswith('modular') else 8)
@@ -79,7 +83,7 @@ def run(folder):
         assert not hits,(travel,hits)
         removal.append(dict(forward_travel_mm=travel,intersections=hits))
     result=dict(passed=True,mesh_to_carrier_mm=3.8,mesh_to_fan_screw_head_mm=round(head_gap,4),
-        cover_projection_mm=6.2144,cover_screws=reach,crossbar_y_mm=[133.2,163.2],
+        cover_projection_mm=6.2144,cover_screws=reach,crossbar_y_mm=[bounds(bar['shape'])[1],bounds(bar['shape'])[4]] if scs else [133.2,163.2],
         crossbar_to_GPU_nose_y_mm=round(clearance,4),crossbar_wall_screw_y_mm=148.2,
         obsolete_wall_holes_filled=True,cover_interference=contacts,
         rivet_count=len(rivets),rivet_grip_stack_mm=3.2144,rivet_head_to_carrier_mm=2.2,

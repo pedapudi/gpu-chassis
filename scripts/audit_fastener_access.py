@@ -76,7 +76,7 @@ def run(folder):
             qb=bounds(q['shape'])
             reach=min(g['shaft_max'],qb[k+3])-max(g['shaft_min'],qb[k])
             threaded=('nut' in q['name'].lower() or 'PEM_' in q['name'] or 'heat_insert' in q['name']) and abs(h['diameter']-g['radius']*2)<.1
-            formed=abs(h['diameter']-(2.5 if g['radius']==1.5 else 3.3))<.05
+            formed=abs(h['diameter']-(2.5 if g['radius']==1.5 else 3.3))<.05 or (g['radius']==1.5 and abs(h['diameter']-2.6)<.001)
             if reach>.2 and (threaded or formed):
                 retention.append(dict(part=q['name'],axis_error_mm=round(error,6),overlap_length_mm=round(reach,3)))
         unique={r['part']:r for r in retention};retention=list(unique.values())

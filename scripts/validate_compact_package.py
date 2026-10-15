@@ -8,10 +8,14 @@ from pathlib import Path
 
 import fitz
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'cad_source'))
+import fabricator
+
 
 def run(root,node):
     variants=json.loads((root/'compact-package.json').read_text())['variants']
     assert len(variants)==6
+    scs=fabricator.of_package(root/'modular')=='sendcutsend'
     rows=[]
     for variant in variants:
         folder=root/variant
@@ -41,8 +45,10 @@ def run(root,node):
             return 'PSU factory screw' if '#6-32' in p['specification'] else 'Case fan screw'
         expected=collections.Counter()
         for p in hardware:expected[hardware_key(p)]+=int(p['quantity'])
-        assert expected['97447A801']==12
-        assert expected['97525A218']==4
+        # SendCutSend modules add aluminum rivets at the rear sill and tray stiffeners.
+        assert expected['97447A801']==(27 if scs and family=='module' else 12),(variant,expected['97447A801'])
+        # The SendCutSend module screws its rear frame to body-return nuts instead of riveting it.
+        assert expected['97525A218']==(0 if scs and family=='module' else 4),(variant,expected['97525A218'])
         supplied=collections.Counter()
         for p in family_hardware:
             if int(p[variant]):supplied[hardware_key(p)]+=int(p[variant])
@@ -61,7 +67,9 @@ def run(root,node):
         assert not outside,outside
         fulltext='\n'.join(p.get_text() for p in doc)
         for phrase in ('20.32 pitch','100.5','edge offsets','opening overall','square mounting','40.64'):assert phrase in fulltext,(family,phrase)
-        for phrase in ('3 mm spacer','DIA 4.22, R2.11','DIA 3.4, R1.7','40.165','37.2','97525A218','R1.5 inside bend','riveted cover','DIA 3.3','97447A801'):
+        module_scs=scs and family=='module'
+        for phrase in (('3 mm spacer','DIA 4.22, R2.11','DIA 3.4, R1.7','40.165','34.7','R1.6 inside bend','riveted cover','DIA 3.3','97447A801','tapped by SendCutSend') if module_scs
+                       else ('3 mm spacer','DIA 4.22, R2.11','DIA 3.4, R1.7','40.165','37.2','97525A218','R1.5 inside bend','riveted cover','DIA 3.3','97447A801')):
             assert phrase in ' '.join(fulltext.split()),(family,phrase)
         for phrase in ('Local and assembly coordinates: crossbar-interface.csv','Mask coating at electrical bonding contacts'):
             assert phrase not in fulltext,(family,phrase)

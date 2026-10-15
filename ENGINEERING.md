@@ -1,6 +1,6 @@
 # Chassis interfaces and qualification
 
-The full chassis and RM53-502 module share a nominal 440 x 485 mm footprint. Their heights are 399.25 mm and 221.75 mm, respectively. The module base starts at Z222.25 and its top is at Z444 in the combined assembly. Rear returns, the lid and cable-entry hardware extend beyond the footprint as specified below. The full chassis includes the ASUS WRX90E-SAGE SE motherboard, XE360-TR5 radiator and ASUS Pro WS 3000P fit references. Construction and purchased hardware are specified in [MANUFACTURING.md](MANUFACTURING.md).
+The full chassis and RM53-502 module share a nominal 440 x 485 mm footprint. Their heights are 399.25 mm and 221.75 mm, respectively. The module base starts at Z222.25 and its top is at Z444 in the combined assembly. Rear returns, the lid and cable-entry hardware extend beyond the footprint as specified below. The full chassis includes the ASUS WRX90E-SAGE SE motherboard, XE360-TR5 radiator and ASUS Pro WS 3000P fit references. Construction and purchased hardware are specified in [MANUFACTURING.md](MANUFACTURING.md). The interfaces below are those of the original design; the SendCutSend build of the 5U module changes some module dimensions and joints, as listed in [SENDCUTSEND.md](SENDCUTSEND.md).
 
 ## Coordinate system and handedness
 

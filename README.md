@@ -29,6 +29,8 @@ python scripts/build_all.py --out work --libs path/to/local/threejs-libraries --
 
 It writes `work/package` and `work/consolidated`, with a log for each step and a timing table in `work/logs`. Independent variants build and check in parallel; `--jobs` sets the number of processes (default 8; each CAD process uses about three cores). The analytic baseline in `work/baseline` is reused while `cad_source/rebuild.py` and every local module it imports are unchanged, so a change to the manufacturing revision rebuilds only the package. `--force-baseline` rebuilds it anyway. Without `--node`, the final package check is skipped and reported.
 
+`--fabricator sendcutsend` builds the 5U module for ordering from SendCutSend and adds its rule and tolerance-stack checks; `scripts/export_quote_files.py` then writes its quote files. The default, `original`, is the design as drawn. See [SENDCUTSEND.md](SENDCUTSEND.md).
+
 For development, `--variant nine-u` (or any other variant) builds and checks only that variant's package folder; drawing books, viewers and consolidation need all six variants. `--fast` skips the three slowest checks and the final package check. A fast build is not a release gate.
 
 The driver runs these scripts, which can also be run directly in this order from fresh directories:

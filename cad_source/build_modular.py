@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import cadquery as cq
 from mounting_hardware import box,cyl,union,cut,screw,fan_screw,nut,slot
-from build_chassis import overlap
+from build_chassis import overlap,BOUND_CACHE
 import gpu_geometry
 from sheetmetal import fold,move_part
 from threads import tap_captive_nuts
@@ -23,8 +23,9 @@ def fan_axes(row):
  m=row['pitch']/2
  return [(x+dx,row['z']+dz) for x in row['xs'] for dx in (-m,m) for dz in (-m,m)]
 
-def build_modular(full_parts,out,return_parts=False,intake='3x140'):
- rows=INTAKES[intake]
+def build_modular(full_parts,out,return_parts=False,intake='3x140',exports=True):
+ """`exports=False` omits the assembly STEP, formed-part STEP and model_meshes.json files that only legacy package scripts read."""
+ BOUND_CACHE.clear();rows=INTAKES[intake]
  out=Path(out);out.mkdir(parents=True,exist_ok=True)
  (out/'formed_parts').mkdir(exist_ok=True);(out/'cut_profiles').mkdir(exist_ok=True)
  W,D=440.,485.;bottom=222.25;H=444.;lift=72.25;parts=[]
@@ -256,17 +257,22 @@ def build_modular(full_parts,out,return_parts=False,intake='3x140'):
  assert not route_hits,route_hits
  assert not signal_power_hits,signal_power_hits
  assert not intake_hits,intake_hits
- asm=cq.Assembly(name='RM53_502_upper_GPU_module');combined=cq.Assembly(name='RM53_502_modular_size_study');meshes=[]
- for p in parts:
-  color=cq.Color(*[int(p['color'][i:i+2],16)/255 for i in (1,3,5)])
-  if p['role']!='clearance' and p['group']!='board_alternatives' and not gpu_geometry.cable_route(p):
-   combined.add(p['shape'],name=p['name'],color=color)
-   if p['group']!='oem_reference':asm.add(p['shape'],name=p['name'],color=color)
-  if p['role']=='fabricated' and p['group'] in ('shell','rear_vent','lid','adapter','external_entry','intake_grilles','fan_adapters'):
-   cq.exporters.export(p['shape'],str(out/'formed_parts'/f"{p['name']}.step"))
-  vs,fs=p['shape'].tessellate(.7,.25);meshes.append({k:p[k] for k in ('name','group','color','role','visible','moving')}|dict(vertices=[[round(v.x,4),round(v.y,4),round(v.z,4)] for v in vs],faces=fs))
- asm.export(str(out/'upper_gpu_module.step'));combined.export(str(out/'modular_assembly.step'));cq.exporters.export(adapter,str(out/'replacement_lid_adapter.step'))
- gpu_geometry.neutral_headers(out)
- (out/'model_meshes.json').write_text(json.dumps(dict(parts=meshes,parameters=checks,cable_paths=[]),separators=(',',':')))
+ BOUND_CACHE.clear()
+ if not exports:
+  # The stored triangulation travels with each part and sets later meshes and bounding boxes.
+  for p in parts:p['shape'].mesh(.7,.25)
+ else:
+  asm=cq.Assembly(name='RM53_502_upper_GPU_module');combined=cq.Assembly(name='RM53_502_modular_size_study');meshes=[]
+  for p in parts:
+   color=cq.Color(*[int(p['color'][i:i+2],16)/255 for i in (1,3,5)])
+   if p['role']!='clearance' and p['group']!='board_alternatives' and not gpu_geometry.cable_route(p):
+    combined.add(p['shape'],name=p['name'],color=color)
+    if p['group']!='oem_reference':asm.add(p['shape'],name=p['name'],color=color)
+   if p['role']=='fabricated' and p['group'] in ('shell','rear_vent','lid','adapter','external_entry','intake_grilles','fan_adapters'):
+    cq.exporters.export(p['shape'],str(out/'formed_parts'/f"{p['name']}.step"))
+   vs,fs=p['shape'].tessellate(.7,.25);meshes.append({k:p[k] for k in ('name','group','color','role','visible','moving')}|dict(vertices=[[round(v.x,4),round(v.y,4),round(v.z,4)] for v in vs],faces=fs))
+  asm.export(str(out/'upper_gpu_module.step'));combined.export(str(out/'modular_assembly.step'));cq.exporters.export(adapter,str(out/'replacement_lid_adapter.step'))
+  gpu_geometry.neutral_headers(out)
+  (out/'model_meshes.json').write_text(json.dumps(dict(parts=meshes,parameters=checks,cable_paths=[]),separators=(',',':')))
  (out/'parts.csv').write_text('name,group,role,moves_with_cassette\n'+'\n'.join(f"{p['name']},{p['group']},{p['role']},{p['moving']}" for p in parts)+'\n')
  return (parts,checks) if return_parts else checks

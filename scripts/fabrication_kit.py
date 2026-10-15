@@ -3,8 +3,8 @@
 Usage:
   python scripts/fabrication_kit.py BUILD OUT
 
-BUILD is a `cad_source/rebuild.py --variant both` output directory with the
-drawing sets generated. OUT receives `chassis-fabrication-kit/` containing one
+BUILD is a `cad_source/rebuild.py --variant both --legacy-exports` output
+directory with the drawing sets generated. OUT receives `chassis-fabrication-kit/` containing one
 formed STEP and one flat-pattern DXF per distinct sheet piece, a parts list
 with quantities for every configuration, a hardware list, a tapped-thread
 schedule, a SendCutSend compatibility review, the drawing PDFs and a README.

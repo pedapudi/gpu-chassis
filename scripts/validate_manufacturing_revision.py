@@ -5,6 +5,7 @@ from pathlib import Path
 import cadquery as cq
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'cad_source'))
 from manufacturing_revision import load,step_shape,VARIANTS
+from validity_cache import is_valid
 from sheetmetal import bounds,sheet_parts
 
 BOUND_CACHE={}
@@ -25,7 +26,7 @@ def run(base,out,variant):
     folder=out/variant;parts=load(folder);prior={p['name']:p for p in load(base/variant)}
     checks=dict(configuration=variant,invalid_shapes=[],new_collisions=[],step_roundtrips=[],preserved_interfaces=[],service_checks=[])
     for p in parts:
-        if not p['shape'].isValid():checks['invalid_shapes'].append(p['name'])
+        if not is_valid(p['shape']):checks['invalid_shapes'].append(p['name'])
     changed=[p for p in parts if p['name'] not in prior or abs(p['shape'].Volume()-prior[p['name']]['shape'].Volume())>1e-4 or max(abs(a-b) for a,b in zip(bounds(p['shape']),bounds(prior[p['name']]['shape'])))>1e-4]
     seen=set()
     for i,p in enumerate(changed):

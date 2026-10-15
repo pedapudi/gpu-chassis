@@ -21,7 +21,17 @@ The full chassis offers three complete interchangeable fan plates for six 120 mm
 
 ## Build the manufacturing package
 
-Use a virtual environment with `cad_source/requirements.txt` and `drawing_source/requirements.txt`. Build into fresh directories:
+Use a virtual environment with `cad_source/requirements.txt` and `drawing_source/requirements.txt`. One driver runs every step in dependency order:
+
+```sh
+python scripts/build_all.py --out work --libs path/to/local/threejs-libraries --node path/to/node
+```
+
+It writes `work/package` and `work/consolidated`, with a log for each step and a timing table in `work/logs`. Independent variants build and check in parallel; `--jobs` sets the number of processes (default 8; each CAD process uses about three cores). The analytic baseline in `work/baseline` is reused while `cad_source/rebuild.py` and every local module it imports are unchanged, so a change to the manufacturing revision rebuilds only the package. `--force-baseline` rebuilds it anyway. Without `--node`, the final package check is skipped and reported.
+
+For development, `--variant nine-u` (or any other variant) builds and checks only that variant's package folder; drawing books, viewers and consolidation need all six variants. `--fast` skips the three slowest checks and the final package check. A fast build is not a release gate.
+
+The driver runs these scripts, which can also be run directly in this order from fresh directories:
 
 ```sh
 python cad_source/rebuild.py --out work/baseline --variant both
@@ -31,6 +41,8 @@ python scripts/validate_front_clearance.py work/package/nine-u work/package/nine
 python scripts/validate_service_crossbar.py work/package/nine-u work/package/nine-u-180 work/package/nine-u-120 work/package/modular work/package/modular-120-80 work/package/modular-180
 python scripts/audit_fastener_access.py work/package/nine-u work/package/nine-u-180 work/package/nine-u-120 work/package/modular work/package/modular-120-80 work/package/modular-180
 python scripts/validate_inward_psu.py work/package/nine-u work/package/nine-u-180 work/package/nine-u-120
+python scripts/validate_rear_rivets.py work/package/nine-u work/package/nine-u-180 work/package/nine-u-120 work/package/modular work/package/modular-120-80 work/package/modular-180
+python scripts/validate_assembly_steps.py work/package/nine-u work/package/nine-u-180 work/package/nine-u-120 work/package/modular work/package/modular-120-80 work/package/modular-180
 python drawing_source/compact_drawings.py work/package
 python scripts/build_compact_viewers.py work/package path/to/local/threejs-libraries
 python scripts/consolidate_part_steps.py work/package work/consolidated

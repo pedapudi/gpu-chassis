@@ -15,6 +15,7 @@ from OCP.BRepAdaptor import BRepAdaptor_Surface
 
 from mounting_hardware import box, cyl, screw, union, orient
 from sheetmetal import bounds, fold, sheet_parts
+from validity_cache import is_valid
 
 VARIANTS = ('nine-u', 'nine-u-180', 'nine-u-120', 'modular', 'modular-120-80', 'modular-180')
 PRINT_THICKNESS = 8.5
@@ -52,7 +53,7 @@ def step_shape(part):
 
 
 def add(parts, name, shape, group='hardware', role='purchased', moving=False, color='#71808b', **data):
-    assert shape.isValid() and shape.Volume() > 0, name
+    assert is_valid(shape) and shape.Volume() > 0, name
     p = dict(name=name, shape=shape, group=group, role=role, moving=moving, visible=True, color=color, **data)
     parts.append(p)
     return p

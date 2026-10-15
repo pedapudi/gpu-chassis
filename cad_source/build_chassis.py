@@ -19,8 +19,16 @@ P=dict(width=440.,depth=485.,height=354.8,sheet=1.5,gpu_deck_z=170.,rear_bracket
        fan_mount_slot_length=9.,fan_mount_slot_width=4.8,vent_hole_diameter=8.,vent_pitch=10.,
        cable_passage_width=195.,cable_passage_depth=65.,cable_passage_corner_radius=6.)
 
+BOUND_CACHE={}
+
+def cached_box(shape):
+ # Keyed by object identity; storing the shape keeps the id from being reused.
+ key=id(shape)
+ if key not in BOUND_CACHE:BOUND_CACHE[key]=(shape,shape.BoundingBox())
+ return BOUND_CACHE[key][1]
+
 def overlap(a,b):
- aa=a.BoundingBox();bb=b.BoundingBox()
+ aa=cached_box(a);bb=cached_box(b)
  if any(min(getattr(aa,k+'max'),getattr(bb,k+'max'))<=max(getattr(aa,k+'min'),getattr(bb,k+'min'))+1e-6 for k in 'xyz'):return 0.
  return a.intersect(b).Volume()
 
@@ -32,8 +40,9 @@ def tube(points,r):
  for p in points[1:-1]:shapes.append(cq.Solid.makeSphere(r,cq.Vector(*p),angleDegrees1=-90))
  return union(shapes)
 
-def build(out,cache,fan_size=120,return_parts=False):
- out=Path(out);out.mkdir(parents=True,exist_ok=True);(out/'formed_parts').mkdir(exist_ok=True);(out/'cut_profiles').mkdir(exist_ok=True)
+def build(out,cache,fan_size=120,return_parts=False,exports=True):
+ """`exports=False` omits the assembly STEP, formed-part STEP and model_meshes.json files that only legacy package scripts read."""
+ BOUND_CACHE.clear();out=Path(out);out.mkdir(parents=True,exist_ok=True);(out/'formed_parts').mkdir(exist_ok=True);(out/'cut_profiles').mkdir(exist_ok=True)
  P['upper_fan_size']=fan_size
  # Detailed component references share the chassis construction datum.
  W,H,Z=P['width'],P['height'],P['gpu_deck_z']
@@ -507,26 +516,31 @@ def build(out,cache,fan_size=120,return_parts=False):
  assert not any(v['intersections'] for v in retimer_motion),'Retimer service path intersects structure'
  assert overlap(hose_shapes[0],hose_shapes[1])<1e-4,'AIO hose envelopes intersect'
  assert all(v<=460.001 for v in lengths),'Hose too short'
- asm=cq.Assembly(name='Eight_unit_WRX90_GPU_chassis');cass=cq.Assembly(name='Removable_GPU_cassette');meshes=[]
- for a in parts:
-  rgb=[int(a['color'][i:i+2],16)/255 for i in (1,3,5)]
-  if a['role']!='clearance' and a['group'] not in ('board_alternatives','io_shield') and not gpu_geometry.cable_route(a):asm.add(a['shape'],name=a['name'],color=cq.Color(*rgb))
-  if a['moving'] and a['role']!='clearance' and a['group']!='board_alternatives':cass.add(a['shape'],name=a['name'],color=cq.Color(*rgb))
-  if a['role']=='fabricated' and a['group'] in ('shell','cassette','lid','rear_vent','guides','partition','strain_relief','mounts','motherboard_mounts','psu_support','fans') and not any(v in a['name'] for v in ('nut','screw','standoff','washer','M3','M4')):
-   cq.exporters.export(a['shape'],str(out/'formed_parts'/(a['name']+'.step')))
-  vs,fs=a['shape'].tessellate(.7,.25)
-  meshes.append({k:a[k] for k in ('name','group','color','role','visible','moving')}|dict(vertices=[[round(v.x,4),round(v.y,4),round(v.z,4)] for v in vs],faces=fs))
- for component,group in [('asus_pro_ws_3000p_reference','psu'),('miwin_switch_backplane_reference','backplane')]:
-  component_asm=cq.Assembly(name=component)
+ BOUND_CACHE.clear()
+ if not exports:
+  # The stored triangulation travels with each part and sets later meshes and bounding boxes.
+  for a in parts:a['shape'].mesh(.7,.25)
+ else:
+  asm=cq.Assembly(name='Eight_unit_WRX90_GPU_chassis');cass=cq.Assembly(name='Removable_GPU_cassette');meshes=[]
   for a in parts:
-   if a['group']==group:component_asm.add(a['shape'],name=a['name'])
-  component_asm.export(str(out/(component+'.step')))
- fan_asm=cq.Assembly(name='Upper_fan_modules')
- for a in parts:
-  if a['group']=='fans':fan_asm.add(a['shape'],name=a['name'])
- fan_asm.export(str(out/f'upper_{fan_size}mm_fan_modules.step'))
- asm.export(str(out/'double_deck_assembly.step'));cass.export(str(out/'removable_gpu_cassette.step'));gpu_geometry.neutral_headers(out)
- (out/'model_meshes.json').write_text(json.dumps(dict(parts=meshes,parameters=P,cable_paths=[]),separators=(',',':')))
+   rgb=[int(a['color'][i:i+2],16)/255 for i in (1,3,5)]
+   if a['role']!='clearance' and a['group'] not in ('board_alternatives','io_shield') and not gpu_geometry.cable_route(a):asm.add(a['shape'],name=a['name'],color=cq.Color(*rgb))
+   if a['moving'] and a['role']!='clearance' and a['group']!='board_alternatives':cass.add(a['shape'],name=a['name'],color=cq.Color(*rgb))
+   if a['role']=='fabricated' and a['group'] in ('shell','cassette','lid','rear_vent','guides','partition','strain_relief','mounts','motherboard_mounts','psu_support','fans') and not any(v in a['name'] for v in ('nut','screw','standoff','washer','M3','M4')):
+    cq.exporters.export(a['shape'],str(out/'formed_parts'/(a['name']+'.step')))
+   vs,fs=a['shape'].tessellate(.7,.25)
+   meshes.append({k:a[k] for k in ('name','group','color','role','visible','moving')}|dict(vertices=[[round(v.x,4),round(v.y,4),round(v.z,4)] for v in vs],faces=fs))
+  for component,group in [('asus_pro_ws_3000p_reference','psu'),('miwin_switch_backplane_reference','backplane')]:
+   component_asm=cq.Assembly(name=component)
+   for a in parts:
+    if a['group']==group:component_asm.add(a['shape'],name=a['name'])
+   component_asm.export(str(out/(component+'.step')))
+  fan_asm=cq.Assembly(name='Upper_fan_modules')
+  for a in parts:
+   if a['group']=='fans':fan_asm.add(a['shape'],name=a['name'])
+  fan_asm.export(str(out/f'upper_{fan_size}mm_fan_modules.step'))
+  asm.export(str(out/'double_deck_assembly.step'));cass.export(str(out/'removable_gpu_cassette.step'));gpu_geometry.neutral_headers(out)
+  (out/'model_meshes.json').write_text(json.dumps(dict(parts=meshes,parameters=P,cable_paths=[]),separators=(',',':')))
  (out/'parameters.json').write_text(json.dumps(P,indent=2))
  (out/'parts.csv').write_text('name,group,role,moves_with_cassette\n'+'\n'.join(f"{a['name']},{a['group']},{a['role']},{a['moving']}" for a in parts)+'\n')
  for route in paths:route['points']=[[W-x,y-F,z] for x,y,z in route['points']]

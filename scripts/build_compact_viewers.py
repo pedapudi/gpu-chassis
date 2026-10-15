@@ -1,6 +1,13 @@
-"""Static, offline-capable CAD viewers with a shared drawing book per chassis."""
+"""Static, offline-capable CAD viewers with a shared drawing book per chassis.
+
+Usage:
+  python scripts/build_compact_viewers.py ROOT LIBRARIES              # models and pages
+  python scripts/build_compact_viewers.py ROOT LIBRARIES VARIANT...   # models only, for parallel builds
+  python scripts/build_compact_viewers.py ROOT                        # pages only
+"""
 import json
 import hashlib
+import os
 import sys
 from pathlib import Path
 
@@ -13,10 +20,12 @@ from manufacturing_revision import load,step_shape,VARIANTS
 from sheetmetal import bounds,sheet_parts
 
 
-def build(root,libraries):
+def build(root,libraries,variants=VARIANTS):
     assets=root/'assets';assets.mkdir(exist_ok=True)
-    for name in ('three.min.js','OrbitControls.js'):(assets/name).write_bytes((libraries/name).read_bytes())
-    for variant in VARIANTS:
+    for name in ('three.min.js','OrbitControls.js'):
+        # Parallel single-variant builds write the same files, so each one is replaced atomically.
+        temporary=assets/f'.{name}.{os.getpid()}';temporary.write_bytes((libraries/name).read_bytes());os.replace(temporary,assets/name)
+    for variant in variants:
         pp=load(root/variant);rows=[];scad=['// Chassis structure and metric assembly hardware. Units: mm.'];fabricated={p['name'] for p in sheet_parts(pp)}
         part_files={p['part']:p['file'] for p in json.loads((root/variant/'parts-index.json').read_text())}
         for p in pp:
@@ -30,7 +39,8 @@ def build(root,libraries):
                 scad.append('// '+p['name']+'\n'+'polyhedron(points='+json.dumps([[round(q,4) for q in v.toTuple()] for v in sv],separators=(',',':'))+',faces='+json.dumps(sf,separators=(',',':'))+',convexity=10);')
         (root/variant/'assembly.scad').write_text('\n'.join(scad))
         (root/variant/'model.js').write_text('window.chassisModel='+json.dumps(rows,separators=(',',':'))+';window.modelReady();')
-    refresh_pages(root)
+    # Pages index every variant's model, so a partial build leaves them to a pages-only run.
+    if tuple(variants)==VARIANTS:refresh_pages(root)
 
 
 def refresh_pages(root):
@@ -81,4 +91,4 @@ INDEX='''<!doctype html><meta charset="utf-8"><title>GPU chassis</title><style>b
 
 if __name__=='__main__':
     if len(sys.argv)==2:refresh_pages(Path(sys.argv[1]))
-    else:build(Path(sys.argv[1]),Path(sys.argv[2]))
+    else:build(Path(sys.argv[1]),Path(sys.argv[2]),tuple(sys.argv[3:]) or VARIANTS)

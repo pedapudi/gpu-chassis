@@ -246,8 +246,12 @@ def _add_bend_lines(path, bends):
     doc.saveas(str(path))
 
 
-def export_flat_patterns(parts, out):
-    """Write one developed DXF per sheet piece and a JSON bend schedule."""
+def export_flat_patterns(parts, out, exports=True):
+    """Write one developed DXF per sheet piece and a JSON bend schedule.
+
+    `exports=False` still develops every piece and writes the schedule, but
+    omits the DXF and formed-piece STEP files that only legacy scripts read.
+    """
     import json
     from pathlib import Path
     folder = Path(out) / 'flat_patterns'; folder.mkdir(parents=True, exist_ok=True)
@@ -263,11 +267,12 @@ def export_flat_patterns(parts, out):
             except AssertionError as error:
                 records.append(record | dict(developed=False, reason=str(error))); continue
             path = folder / (piece['name'] + '.dxf')
-            cq.exporters.export(cq.Workplane().add(result['face']), str(path))
-            _add_bend_lines(path, result['bends'])
-            # The formed piece, moved to its own origin, is the fabricator's 3D reference.
-            lo = bounds(piece['shape'])
-            cq.exporters.export(piece['shape'].translate(cq.Vector(-lo[0], -lo[1], -lo[2])), str(folder / (piece['name'] + '.step')))
+            if exports:
+                cq.exporters.export(cq.Workplane().add(result['face']), str(path))
+                _add_bend_lines(path, result['bends'])
+                # The formed piece, moved to its own origin, is the fabricator's 3D reference.
+                lo = bounds(piece['shape'])
+                cq.exporters.export(piece['shape'].translate(cq.Vector(-lo[0], -lo[1], -lo[2])), str(folder / (piece['name'] + '.step')))
             records.append(record | dict(developed=True, dxf=path.name, flat_size_mm=result['size_mm'], flat_area_mm2=result['area_mm2'],
                                          k_factor=result['k_factor'], bends=result['bends'], holes_near_bends=result['holes_near_bends'],
                                          tapped_holes=piece.get('tapped', [])))
@@ -275,8 +280,8 @@ def export_flat_patterns(parts, out):
     return records
 
 
-def _overlap(a, b):
-    x, y = a.BoundingBox(), b.BoundingBox()
+def _overlap(a, b, boxes=None):
+    x, y = (boxes[id(a)], boxes[id(b)]) if boxes else (a.BoundingBox(), b.BoundingBox())
     if x.xmax < y.xmin or y.xmax < x.xmin or x.ymax < y.ymin or y.ymax < x.ymin or x.zmax < y.zmin or y.zmax < x.zmin:
         return 0.
     return a.intersect(b).Volume()
@@ -287,20 +292,22 @@ def fastener_sheet_intersections(parts):
     sheets = sheet_parts(parts); names = {p['name'] for p in sheets}
     fasteners = [p for p in parts if p['name'] not in names and (p['group'] in FASTENER_GROUPS or any(t in p['name'] for t in FASTENER_TOKENS))]
     hits = []
+    # One box per shape; the parts list holds every shape, so ids stay unique.
+    boxes = {id(p['shape']): p['shape'].BoundingBox() for p in fasteners + sheets}
     for f in fasteners:
         for s in sheets:
             tapped = f['name'].endswith('_M3x5_screw') and f['name'].startswith(('GPU_', 'Auxiliary_')) and 'rear' in s['name']
             if tapped or f.get('thread_host') == s['name']: continue
-            v = _overlap(f['shape'], s['shape'])
+            v = _overlap(f['shape'], s['shape'], boxes)
             if v > 1e-3: hits.append(dict(fastener=f['name'], sheet_part=s['name'], volume_mm3=round(v, 4)))
     return hits
 
 
-def formed_part_report(parts, out):
+def formed_part_report(parts, out, exports=True):
     """Export flat patterns and record development and fastener-clearance results."""
     import json
     from pathlib import Path
-    records = export_flat_patterns(parts, out)
+    records = export_flat_patterns(parts, out, exports)
     report = dict(inside_bend_radius='equal to sheet thickness', k_factor=K_FACTOR,
                   developed_pieces=sum(r['developed'] for r in records),
                   undeveloped=[dict(part=r['part'], piece=r['piece'], reason=r['reason']) for r in records if not r['developed']],

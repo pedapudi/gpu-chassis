@@ -15,6 +15,20 @@ from sheetmetal import sheet_parts, bounds
 TAP = {'M3': (2.5, 3.7), 'M4': (3.3, 4.9)}
 NUT_HEIGHT = {2.4: 'M3', 3.2: 'M4', 2.2: 'M4'}
 FILL_RADIUS = 2.3
+# Optimal bounding boxes are exact to far better than this; the margin keeps the distance prefilter conservative.
+BOX_MARGIN = 0.05
+
+
+def _box(shape, boxes):
+    # Keyed by id; storing the shape keeps its id from being reused.
+    if id(shape) not in boxes: boxes[id(shape)] = (shape, bounds(shape))
+    return boxes[id(shape)][1]
+
+
+def _apart(a, b, gap, boxes):
+    """True only when the bounding boxes prove the shapes are farther apart than `gap`."""
+    pa, pb = _box(a, boxes), _box(b, boxes)
+    return any(pa[k] - pb[k + 3] > gap + BOX_MARGIN or pb[k] - pa[k + 3] > gap + BOX_MARGIN for k in range(3))
 
 
 def _vec(i, s=1.0):
@@ -55,18 +69,19 @@ def form_thread(shape, centre, axis, outward, t, thread, collar=True):
 def tap_captive_nuts(parts, select, keep=()):
     """Replace selected nuts with extruded tapped threads in the sheet they bear on."""
     sheets = sheet_parts(parts); tapped = []
+    boxes = {}
     for nut in [p for p in parts if select(p) and not any(k in p['name'] for k in keep)]:
         axis, height, c = _axis(nut['shape'])
         thread = NUT_HEIGHT.get(round(height, 2))
         assert thread, ('Unrecognised nut', nut['name'], height)
         ends = [c + _vec(axis, s) * (height / 2) for s in (-1, 1)]
         for s in sheets:
-            if not s.get('pieces') and s['shape'].distance(nut['shape']) < 1e-3:
+            if not s.get('pieces') and not _apart(s['shape'], nut['shape'], 1e-3, boxes) and s['shape'].distance(nut['shape']) < 1e-3:
                 # A flat part gets an explicit blank so its collars stay out of the flat pattern.
                 s['pieces'] = [dict(name=s['name'], shape=s['shape'], t=_thickness(s, None), bends=[])]
         # The thread goes in the sheet, nut end and blank that surround the nut's axis with a hole.
         options = [(_hole_land(q['shape'], e, axis, 1 if (c - e).dot(_vec(axis)) > 0 else -1, _thickness(s, q)), s, q, e)
-                   for s in sheets if s['shape'].distance(nut['shape']) < 1e-3 for q in s['pieces'] for e in ends]
+                   for s in sheets if not _apart(s['shape'], nut['shape'], 1e-3, boxes) and s['shape'].distance(nut['shape']) < 1e-3 for q in s['pieces'] for e in ends]
         assert options, ('Nut does not bear on a sheet part', nut['name'])
         land, host, piece, end = max(options, key=lambda o: o[0])
         assert land > 0, ('No clearance hole on the nut axis', nut['name'])

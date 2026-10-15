@@ -3,8 +3,9 @@
 Usage:
   python scripts/build_package.py BUILD TEMPLATE REPO OUT OPENSCAD
 
-BUILD is a `cad_source/rebuild.py --variant both` output directory in which
-`drawing_source/make_drawings.py` has been run for every configuration.
+BUILD is a `cad_source/rebuild.py --variant both --legacy-exports` output
+directory in which `drawing_source/make_drawings.py` has been run for every
+configuration.
 TEMPLATE is the previous package's `chassis-engineering` folder; its viewer
 pages supply the page layout, and the script replaces their model data,
 part details, drawing index and configuration text. OUT receives the new

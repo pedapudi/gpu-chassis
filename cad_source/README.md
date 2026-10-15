@@ -1,6 +1,6 @@
 # Rebuild analytic geometry
 
-Create a virtual environment and install `requirements.txt` there. Run `python cad_source/rebuild.py --out scratch --variant both` from the package directory. The output directory must be a disposable build directory. The script exports analytic STEP geometry and serialized part snapshots; it does not regenerate drawing PDFs or the interactive viewer.
+Create a virtual environment and install `requirements.txt` there. Run `python cad_source/rebuild.py --out scratch --variant both` from the package directory. The output directory must be a disposable build directory. The script writes serialized part snapshots, check reports and flat-pattern schedules; it does not regenerate drawing PDFs or the interactive viewer. Add `--legacy-exports` to also write the assembly STEP, formed-part STEP, flat-pattern DXF and `model_meshes.json` files used by the legacy `scripts/build_package.py` and `scripts/fabrication_kit.py` flow. `--variant` accepts several variants; `scripts/build_all.py` uses this to build variants in parallel processes.
 
 Lengths are millimeters. The source uses a construction X axis that is reflected into the exported right-handed assembly coordinates. See the package datum definition before editing hardware locations.
 

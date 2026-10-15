@@ -94,7 +94,8 @@ def configure(parts,mode):
  tap_captive_nuts(result,lambda a:a['name'].startswith(('Intake_insert_captive_M3_nut_','Intake_grille_M3_nut_')))
  return result,spec
 
-def export_variant(parts,base_checks,out,mode):
+def export_variant(parts,base_checks,out,mode,exports=True):
+ """`exports=False` omits the assembly and formed-part STEP files that only legacy package scripts read."""
  out=Path(out);out.mkdir(parents=True,exist_ok=True);(out/'formed_parts').mkdir(exist_ok=True);(out/'cut_profiles').mkdir(exist_ok=True)
  checks=dict(base_checks);s=settings(mode)
  checks.update(full_intake_mode=mode,upper_fan_size_mm=s['size'],upper_fan_centres_x_mm=s['x_centres'],upper_fan_centres_z_mm=[270],upper_fan_count=len(s['x_centres']),upper_fan_depth_mm=s['depth'],upper_fan_hole_pitch_mm=s['pitch'],front_intake_aperture_mm=s['opening'],grille_to_GPU_fan_face_mm=2,fan_frame_pitch_mm=s['x_centres'][1]-s['x_centres'][0],GPU_fan_screw_penetration_mm=8,valid_shapes=len(parts),fan_size_mm=s['size'],upper_fan_reference='SilverStone AP183 mounting drawing' if s['size']==180 else '120 mm frame, ARCTIC 105 mm square mounting reference; 38 mm depth allowance',intake_insert_bounds_xyz_mm=[[25,0,160],[415,2,380]],intake_insert_fixing_axes_xz_mm=INSERT_FIXES)
@@ -105,9 +106,9 @@ def export_variant(parts,base_checks,out,mode):
  serial=[]
  for a in parts:
   q=a.copy();q.pop('pieces',None);buf=io.BytesIO();q.pop('shape').exportBrep(buf);q['brep']=buf.getvalue();serial.append(q)
-  if a['role']=='fabricated' and a['group'] in ('shell','cassette','lid','rear_vent','guides','strain_relief','mounts','motherboard_mounts','psu_support','intake_grilles','rack_ears') and not any(t in a['name'] for t in ('nut','screw','standoff','washer','M3','M4')):cq.exporters.export(a['shape'],str(out/'formed_parts'/(a['name']+'.step')))
+  if exports and a['role']=='fabricated' and a['group'] in ('shell','cassette','lid','rear_vent','guides','strain_relief','mounts','motherboard_mounts','psu_support','intake_grilles','rack_ears') and not any(t in a['name'] for t in ('nut','screw','standoff','washer','M3','M4')):cq.exporters.export(a['shape'],str(out/'formed_parts'/(a['name']+'.step')))
  (out/'parts.brep.pickle').write_bytes(pickle.dumps(serial))
- for name,filter_part in [('double_deck_assembly',lambda a:a['role']!='clearance' and a['group'] not in ('board_alternatives','io_shield') and not cable_route(a)),('front_intake_assembly',intake_part),('upper_fan_modules',lambda a:a['group']=='fans')]:
+ for name,filter_part in ([('double_deck_assembly',lambda a:a['role']!='clearance' and a['group'] not in ('board_alternatives','io_shield') and not cable_route(a)),('front_intake_assembly',intake_part),('upper_fan_modules',lambda a:a['group']=='fans')] if exports else []):
   asm=cq.Assembly(name=name)
   for a in parts:
    if filter_part(a):asm.add(a['shape'],name=a['name'],color=cq.Color(*[int(a['color'][i:i+2],16)/255 for i in (1,3,5)]))

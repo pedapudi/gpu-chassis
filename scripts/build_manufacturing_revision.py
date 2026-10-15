@@ -16,6 +16,7 @@ import cadquery as cq
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'cad_source'))
 from manufacturing_revision import load, save, revise, step_shape, VARIANTS
+from validity_cache import is_valid
 from sheetmetal import bounds, sheet_parts
 from gpu_geometry import neutral_headers
 from catalog_hardware import assign
@@ -118,7 +119,7 @@ def export(parts, report, output):
         for r in rows:w.writerow({k:r[k] for k in w.fieldnames})
     report['assembly_parts']=included
     report['part_STEP_count']=len(rows)
-    report['valid_shapes']=all(p['shape'].isValid() for p in parts)
+    report['valid_shapes']=all(is_valid(p['shape']) for p in parts)
     (output/'manufacturing-changes.json').write_text(json.dumps(report,indent=2))
     save(parts,output)
     neutral_headers(output)

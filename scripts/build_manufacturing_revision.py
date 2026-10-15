@@ -1,6 +1,10 @@
 """Build compact manufacturing deliverables from the analytic baseline rebuild.
 
-Usage: python scripts/build_manufacturing_revision.py BASELINE OUTPUT [VARIANT]
+Usage: python scripts/build_manufacturing_revision.py BASELINE OUTPUT [VARIANT ...] [--fabricator NAME] [--finish NAME]
+
+The default fabricator, `original`, is the design as drawn. `--fabricator
+sendcutsend` rebuilds the 5U module variants for SendCutSend after the
+original revision (cad_source/sendcutsend.py); the 9U variants are unchanged.
 """
 import csv
 import io
@@ -30,7 +34,7 @@ from riveted_front_cover import apply as riveted_front_cover
 from riveted_rear_frame import apply as riveted_rear_frame
 
 
-def export(parts, report, output):
+def export(parts, report, output, fabricator='original', finish='recommended'):
     front_clearance(parts,report)
     riveted_front_cover(parts,report)
     custom_support_interface(parts,report['service_crossbar'])
@@ -49,6 +53,10 @@ def export(parts, report, output):
     report['panel_threads']=[r for r in report['panel_threads'] if r['host'] in retained_names]
     assign(parts)
     round_rack_ears(parts)
+    if fabricator == 'sendcutsend' and report['configuration'].startswith('modular'):
+        import sendcutsend
+        report['fabricator'] = sendcutsend.apply(parts, report, finish)
+        assign(parts)
     output.mkdir(parents=True,exist_ok=True)
     save(parts,output)
     (output/'manufacturing-changes.json').write_text(json.dumps(report,indent=2))
@@ -126,13 +134,20 @@ def export(parts, report, output):
 
 
 def main():
-    baseline,out=map(Path,sys.argv[1:3]);variants=sys.argv[3:] or VARIANTS
+    args=sys.argv[1:];options={}
+    for key in ('--fabricator','--finish'):
+        if key in args:
+            i=args.index(key);options[key[2:]]=args[i+1];del args[i:i+2]
+    fabricator=options.get('fabricator','original');finish=options.get('finish','recommended')
+    from fabricator import PROFILES,FINISHES
+    assert fabricator in PROFILES and finish in FINISHES,(fabricator,finish)
+    baseline,out=map(Path,args[0:2]);variants=args[2:] or VARIANTS
     for variant in variants:
         print('Revising',variant,flush=True)
         parts=load(baseline/variant)
         report=revise(parts,variant.startswith('modular'))
         report['configuration']=variant
-        export(parts,report,out/variant)
+        export(parts,report,out/variant,fabricator,finish)
         print('Exported',variant,report['part_STEP_count'],'chassis parts',flush=True)
 
 

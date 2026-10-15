@@ -13,7 +13,7 @@ def describe(parts):
         points.append([(n[0]+n[3])/2,b[4],(n[2]+n[5])/2])
     points.sort()
     local=[[round(point[i]-b[i],6) for i in range(3)] for point in points]
-    return dict(thread='M3 x 0.5',press_nut='95185A530',quantity=20,
+    return dict(thread='M3 x 0.5',press_nut=nuts[0].get('catalog','95185A530'),quantity=20,
                 pair_count=10,pair_spacing_mm=12,pair_pitch_mm=40.64,
                 local_origin_assembly_mm=list(b[:3]),mounting_face='Rear face; screws enter toward decreasing Y',
                 hole_centres_local_mm=local,hole_centres_assembly_mm=points,

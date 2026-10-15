@@ -26,6 +26,9 @@ DESCRIPTIONS = {
     '91116A120': 'M3 large washer, 9 OD x 0.8 nominal',
     '92725T3': 'Perforated sheet, cut to drawing',
     **{sku: f'{thread} x {length} pan-head Phillips screw' for (thread, length), sku in SCREWS.items()},
+    # SendCutSend-installed nuts; not McMaster-Carr items.
+    'SCS S-M3-0': 'M3 self-clinching nut, SendCutSend-installed',
+    'SCS S-M4-0': 'M4 self-clinching nut, SendCutSend-installed',
 }
 
 

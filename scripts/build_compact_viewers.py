@@ -60,7 +60,10 @@ def refresh_pages(root):
         for a,b in replacements.items():assert a in html;html=html.replace(a,b)
         (root/variant/'interactive_model.html').write_text(html)
     (root/'index.html').write_text(INDEX)
-    body=markdown.markdown((ROOT/'MANUFACTURING.md').read_text(),extensions=['tables'])
+    text=(ROOT/'MANUFACTURING.md').read_text()
+    import fabricator
+    if fabricator.of_package(root/'modular')=='sendcutsend':text+='\n\n'+(ROOT/'SENDCUTSEND.md').read_text()
+    body=markdown.markdown(text,extensions=['tables'])
     (root/'hardware.html').write_text('<!doctype html><meta charset="utf-8"><title>Chassis construction and hardware</title><style>body{font:16px/1.55 system-ui;color:#253544;max-width:1060px;margin:40px auto;padding:24px}a{color:#176483}td,th{border-bottom:1px solid #ccd4db;text-align:left;padding:10px}table{border-collapse:collapse}h2{margin-top:40px}</style><a href="index.html">Chassis viewers</a>'+body)
     (root/'compact-package.json').write_text(json.dumps(dict(format='compact-manufacturing',variants=VARIANTS),indent=2))
 

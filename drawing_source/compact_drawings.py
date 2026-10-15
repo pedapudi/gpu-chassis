@@ -20,6 +20,14 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'cad_source'))
 from manufacturing_revision import load,step_shape
 from sheetmetal import bounds, sheet_parts
 from catalog_hardware import DESCRIPTIONS
+import fabricator
+
+# SendCutSend module book values; empty for the original design.
+SCS={}
+
+
+def link(sku):
+    return fabricator.is_mcmaster(sku)
 
 W,H=landscape(A2)
 INK=HexColor('#1b2c38');BLUE=HexColor('#165d78');GREY=HexColor('#a8b3ba')
@@ -148,18 +156,18 @@ def assembly(book,parts,report,modular):
     c=book.page('Assembly and service access')
     shown=[p for p in sheet_parts(parts) if p['group'] not in ('lid','intake_grilles')]
     mp=projection(c,[p['shape'] for p in shown],(35,290,W*.65,H-395),dim=False)
-    names=['GPU_tray_two_side_bends','Printed_backplane_adapter_left','Full_width_twenty_one_slot_rear_with_side_returns','Screw_mounted_3mm_rack_ear_left','Removable_chassis_crossbar']
+    names=['GPU_tray_two_side_bends','Printed_backplane_adapter_left','Full_width_twenty_one_slot_rear_with_side_returns',SCS.get('ear','Screw_mounted_3mm_rack_ear_left'),'Removable_chassis_crossbar']
     texts=['Lift-out steel GPU cartridge; unplug all signal and power leads first.',
            '8.5 mm printed adapter, supported on steel. Board hole pattern is replaceable.',
            '21 rear bracket positions at 20.32 mm pitch; keep the PCB seating datum fixed.',
-           'Separate 3 mm rack ear; M4 side screws. Use rated rails or shelf for chassis weight.',
-           'Remove four top M4 x 8 screws to lift the crossbar. Bar centered above cable angles at Y148.2; rear face Y163.2 leaves 37.2 to GPU noses; ledges end at Y159.7. Twenty M3 threads accept custom printed supports.']
+           SCS.get('ear_text','Separate 3 mm rack ear; M4 side screws. Use rated rails or shelf for chassis weight.'),
+           SCS.get('crossbar_text','Remove four top M4 x 8 screws to lift the crossbar. Bar centered above cable angles at Y148.2; rear face Y163.2 leaves 37.2 to GPU noses; ledges end at Y159.7. Twenty M3 threads accept custom printed supports.')]
     for i,(name,text) in enumerate(zip(names,texts)):
         p=next(p for p in parts if p['name']==name);leader(c,mp(p['shape'].Center().toTuple()),text,W*.69,H-140-i*115,W*.26)
     y=235
     height=221.75 if modular else 399.25
-    for text in [f'Nominal footprint 440 W x 485 D; height {height:g}. Rear returns add 6.5 depth; lid adds 10; module cable cap adds 17.5. Rack face 482.6 W. Front frame projects 6.21; front fastener envelopes reach 9.21.',
-        ('Assembly order: fit press nuts to bare panels; attach the lid adapter and rivet the rear frame to the empty module before fitting bearing angles; prepare the cartridge on a bench; fit PCB and GPUs; seat the cartridge, connect cables, then fit crossbar, lid and front mesh.' if modular else 'Assembly order: fit press nuts to bare panels; rivet the rear frame to the empty body; install the PSU before its adjacent bearing angle; fit the motherboard tray before rear fans; prepare the GPU cartridge on a bench; fit PCB and GPUs, connect cables, then close covers.'),
+    for text in [SCS.get('footprint',f'Nominal footprint 440 W x 485 D; height {height:g}. Rear returns add 6.5 depth; lid adds 10; module cable cap adds 17.5. Rack face 482.6 W. Front frame projects 6.21; front fastener envelopes reach 9.21.'),
+        SCS.get('order') or ('Assembly order: fit press nuts to bare panels; attach the lid adapter and rivet the rear frame to the empty module before fitting bearing angles; prepare the cartridge on a bench; fit PCB and GPUs; seat the cartridge, connect cables, then fit crossbar, lid and front mesh.' if modular else 'Assembly order: fit press nuts to bare panels; rivet the rear frame to the empty body; install the PSU before its adjacent bearing angle; fit the motherboard tray before rear fans; prepare the GPU cartridge on a bench; fit PCB and GPUs, connect cables, then close covers.'),
         'Cartridge service: remove lid and crossbar, disconnect cables, release four front M4 and four rear-side M3 screws, then lift. Rear mesh frame, brush entry and their screws stay installed. For PCB service, remove GPUs and six top M3 x 16 screws; collect the loose 8 mm spacers.',
         ('OEM RM53-502 lid attachment remains a transfer-drill template. Measure the real lid and screw locations before drilling the adapter returns. Module mass requires independent rack support.' if modular else 'Motherboard installation: fit the board tray and its metric posts before the lower rear fans. Retimers and MCIO cables occupy the lower PCIe slots. External MCIO entry remains available.')]:
         y=paragraph(c,text,55,y,W-110,12)
@@ -181,8 +189,8 @@ def interfaces(book,parts,report,modular):
     for i,text in enumerate(['21 x aperture: 15.00 wide x 100.50 high; square cut corners R0 nominal.',
         'Slot pitch 20.32; dual-slot socket pitch 40.64. Preserve bracket/PCB alignment.',
         'Retention screw axes sit 5.08 behind the bracket plane. M3 x 5 screws.',
-        'Integral upper shelf: 1.2 mm sheet, inside bend R1.2, 90 degrees.',
-        'Toe receiver remains a separately joined comb: 10.79 wide x 1.30 deep notches. Fixture and stitch weld before installing cards.']):
+        SCS.get('shelf','Integral upper shelf: 1.2 mm sheet, inside bend R1.2, 90 degrees.'),
+        SCS.get('toe','Toe receiver remains a separately joined comb: 10.79 wide x 1.30 deep notches. Fixture and stitch weld before installing cards.')]):
         leader(c,mp((b[0]+(i+.5)*(b[3]-b[0])/5,b[1],b[2]+(25 if i<2 else b[5]-b[2]-8))),text,W-475,990-i*90,410)
     if not modular:
         lower=[p['shape'] for p in parts if p['role']=='fabricated' and p['name'].startswith(('Lower_rear_','Flat_1p2mm_IO_carrier','Lower_bank_retention','Lower_bank_toe'))]
@@ -209,8 +217,8 @@ def interfaces(book,parts,report,modular):
     else:
         adapter=next(p for p in parts if p['group']=='adapter')
         projection(c,[adapter['shape']],(35,85,870,415),axis=2)
-        paragraph(c,'Replacement-lid adapter: 440 x 485 ring, 1.5 sheet. OEM side returns are intentionally undrilled. Six M3 module screws locate the upper body. Transfer only verified OEM hole positions.',935,365,680,13)
-        paragraph(c,'Rear MCIO opening is 140 x 35 with its top cap removed. Disconnect external cables before extraction; the rear screen and entry frame stay installed. M3 x 3 base screws and M3 x 5 cap screws stay flush with or behind the inner frame face.',935,230,680,12)
+        paragraph(c,SCS.get('adapter','Replacement-lid adapter: 440 x 485 ring, 1.5 sheet. OEM side returns are intentionally undrilled. Six M3 module screws locate the upper body. Transfer only verified OEM hole positions.'),935,365,680,13)
+        paragraph(c,SCS.get('entry','Rear MCIO opening is 140 x 35 with its top cap removed. Disconnect external cables before extraction; the rear screen and entry frame stay installed. M3 x 3 base screws and M3 x 5 cap screws stay flush with or behind the inner frame face.'),935,230,680,12)
     sup=report['backplane_support'];paragraph(c,f"GPU seating: tray top Z{fmt(sup['tray_top_z_mm'])} + 8.50 print + 8.00 spacer = PCB underside Z{fmt(sup['PCB_underside_z_mm'])}. Changing the printed hole pattern must not change this stack.",55,65,W-110,10)
 
 
@@ -255,11 +263,11 @@ def parts_list(book, variants, detail_parts, root, modular):
         for j, line in enumerate(wrapped): c.drawString(77, y-j*11, line)
         sku=part.get('catalog','')
         c.drawString(565, y, sku or 'Custom part')
-        if sku: c.linkURL('https://www.mcmaster.com/'+sku+'/',(565,y-2,655,y+10),relative=0)
+        if link(sku): c.linkURL('https://www.mcmaster.com/'+sku+'/',(565,y-2,655,y+10),relative=0)
         c.drawCentredString(683, y, str(sheet[name]))
         qty = [counts[n][name] for n in names]
         for xx, count in zip(xq, qty): c.drawCentredString(xx, y, (str(count)+('*' if part.get('optional') else '')) if count else '-')
-        rows.append(dict(item=number, part=name, McMaster_item=sku or 'Custom part', supplier_url='https://www.mcmaster.com/'+sku+'/' if sku else '', drawing_sheet=sheet[name],optional=part.get('optional',False), **dict(zip(names, qty))))
+        rows.append(dict(item=number, part=name, McMaster_item=sku or 'Custom part', supplier_url='https://www.mcmaster.com/'+sku+'/' if link(sku) else '', drawing_sheet=sheet[name],optional=part.get('optional',False), **dict(zip(names, qty))))
         y -= max(21, len(wrapped)*11+5)
     assert y > 160, ('Parts list exceeds available height', y)
     c.setFont('Helvetica-Bold', 10); c.drawString(77, y, 'Total chassis parts, including cut stock mesh and printed adapters')
@@ -275,7 +283,7 @@ def parts_list(book, variants, detail_parts, root, modular):
         writer = csv.DictWriter(f, fieldnames=list(rows[0])); writer.writeheader(); writer.writerows(rows)
 
     selected = ['GPU_tray_two_side_bends', 'Printed_backplane_adapter_left',
-                'Full_width_twenty_one_slot_rear_with_side_returns', 'Screw_mounted_3mm_rack_ear_left']
+                'Full_width_twenty_one_slot_rear_with_side_returns', SCS.get('ear', 'Screw_mounted_3mm_rack_ear_left')]
     shown = [p for p in sheet_parts(variants[names[0]]) if p['group'] not in ('lid', 'intake_grilles')]
     mp = projection(c, [p['shape'] for p in shown], (940, 725, 450, 330), dim=False)
     for i, name in enumerate(selected):
@@ -311,18 +319,18 @@ def parts_list(book, variants, detail_parts, root, modular):
         c.setFont('Helvetica', 9); c.drawString(940, yy, spec)
         sku=catalog_items[spec]
         c.drawString(1320, yy, sku or 'Supplier screw')
-        if sku: c.linkURL('https://www.mcmaster.com/'+sku+'/',(1320,yy-2,1410,yy+10),relative=0)
+        if link(sku): c.linkURL('https://www.mcmaster.com/'+sku+'/',(1320,yy-2,1410,yy+10),relative=0)
         qty = [inventories[name][spec] for name in names]
         opt=[optional_inventories[name][spec] for name in names]
         for xx, count, extra in zip((1465, 1528, 1605), qty, opt):
             label=(str(count) if count else '')+('+' if count and extra else '')+(str(extra)+'*' if extra else '')
             c.drawCentredString(xx, yy, label or '-')
-        hardware_rows.append(dict(specification=spec, McMaster_item=sku or 'Supplier screw', supplier_url='https://www.mcmaster.com/'+sku+'/' if sku else '', **dict(zip(names, qty)), **dict(zip((n+'_optional' for n in names),opt))))
+        hardware_rows.append(dict(specification=spec, McMaster_item=sku or 'Supplier screw', supplier_url='https://www.mcmaster.com/'+sku+'/' if link(sku) else '', **dict(zip(names, qty)), **dict(zip((n+'_optional' for n in names),opt))))
         yy -= 19
     assert yy > 260, ('Hardware list exceeds available height', yy)
     with (root/(family+'-hardware-list.csv')).open('w') as f:
         writer = csv.DictWriter(f, fieldnames=list(hardware_rows[0])); writer.writeheader(); writer.writerows(hardware_rows)
-    paragraph(c, 'Twenty M3 press nuts on the crossbar are included. Custom printed supports and their screws are separate. Metric M3 x 0.5 / M4 x 0.7 threads. Four 3.2 mm blind rivets attach the rear frame to body returns. Machine screws have pan heads. Retain supplier threads for equipment.', 940, yy-10, 690, 10)
+    paragraph(c, SCS.get('hardware_note','Twenty M3 press nuts on the crossbar are included. Custom printed supports and their screws are separate. Metric M3 x 0.5 / M4 x 0.7 threads. Four 3.2 mm blind rivets attach the rear frame to body returns. Machine screws have pan heads. Retain supplier threads for equipment.'), 940, yy-10, 690, 10)
     paragraph(c, 'Scope: chassis structure and modeled assembly hardware. Fans, electronics, AIO mounting screws, brush seals, cable ties and rack rails require a separate installation kit. Fan sizes are given on sheet 5. GPU and backplane quantities are fit references, not a purchasing requirement.', 940, 85, 690, 9)
     crossbar_attachment_diagram(c)
     paragraph(c, 'Quantities cover one selected configuration. Crossbar captive nuts are included; custom printed supports require separate design and validation.', 45, 72, 830, 10)
@@ -332,18 +340,19 @@ def crossbar_attachment_diagram(c):
     """Crossbar rear face in local coordinates for custom printed supports."""
     x,y,scale=1000,136,1.35
     c.setStrokeColor(INK);c.setFillColor(INK);c.setLineWidth(.6)
-    c.rect(x,y,431*scale,20*scale,stroke=1,fill=0)
+    depth,axis_z=SCS.get('crossbar_section',(20,8.5))
+    c.rect(x,y,431*scale,depth*scale,stroke=1,fill=0)
     for pair in range(10):
         for dx in (13.075,25.075):
-            c.circle(x+(dx+pair*40.64)*scale,y+8.5*scale,2.11*scale,stroke=1,fill=0)
+            c.circle(x+(dx+pair*40.64)*scale,y+axis_z*scale,2.11*scale,stroke=1,fill=0)
     c.setFont('Helvetica-Bold',10)
     c.drawString(940,226,'Crossbar rear-face hole pattern: viewed from front toward rear (+Y); X increases right')
-    dimension(c,(x+13.075*scale,y+8.5*scale),(x+25.075*scale,y+8.5*scale),'12',offset=35)
-    dimension(c,(x+53.715*scale,y+8.5*scale),(x+94.355*scale,y+8.5*scale),'40.64',offset=35)
-    dimension(c,(x,y),(x,y+8.5*scale),'8.5',vertical=True,offset=18)
+    dimension(c,(x+13.075*scale,y+axis_z*scale),(x+25.075*scale,y+axis_z*scale),'12',offset=35)
+    dimension(c,(x+53.715*scale,y+axis_z*scale),(x+94.355*scale,y+axis_z*scale),'40.64',offset=35)
+    dimension(c,(x,y),(x,y+axis_z*scale),fmt(axis_z),vertical=True,offset=18)
     c.setFont('Helvetica',9)
     c.drawString(940,205,'20 x M3 captive threads; installation holes DIA 4.22, R2.11. Hole pairs repeat at 40.64 mm.')
-    c.drawString(940,188,'Local origin: lower-front-left of bar. First pair X13.075 / 25.075; axes Z8.5, Y30. Bar 431 x 30 x 20.')
+    c.drawString(940,188,SCS.get('crossbar_origin','Local origin: lower-front-left of bar. First pair X13.075 / 25.075; axes Z8.5, Y30. Bar 431 x 30 x 20.'))
     dimension(c,(x,y),(x+13.075*scale,y),'13.075',offset=10)
     c.drawString(1215,112,'First hole 13.075 from left end; last hole 40.165 from right end.')
 
@@ -370,7 +379,7 @@ def adapter_hardware(book,parts,report):
     y=420
     rows=[('94459A140','M3 x 0.5 brass heat-set insert, 5.7 installed length; six per adapter pair.'),
           ('92871A011','Metric unthreaded standoff: 8 long, 6 OD, 3.2 bore; six per backplane.'),
-          ('95185A530 / 95185A590','M3 / M4 self-clinching nuts; 4.22 / 5.41 installation holes, +0.08/-0.00. Fit with a press before closing the assembly.'),
+          SCS.get('nut_row',('95185A530 / 95185A590','M3 / M4 self-clinching nuts; 4.22 / 5.41 installation holes, +0.08/-0.00. Fit with a press before closing the assembly.')),
           ('92725T3','Pre-perforated steel: 0.9144 thick, hexagonal 6.35 openings, 79% nominal open area.'),
           ('92871A003','3 mm metric front-cover spacers with M3 large washers, 9 OD x 0.8. Cover screws M3 x 12.'),
           ('Metric screw families','ISO 7045 M3 panel screws; M4 rack-ear screws; M3 x 12 adapter screws. PSU and radiator factory threads are supplier-controlled exceptions.')]
@@ -388,7 +397,7 @@ def front_cover_section(c,parts):
     def px(v):return x+(v+11)*scale
     c.setFont('Helvetica-Bold',10);c.setFillColor(INK)
     c.drawString(315,290,'Front-cover fixing section: outside at left')
-    carrier=2 if any(p['name'].startswith('Upper_module_front_carrier') for p in parts) else 3.5
+    carrier=SCS.get('carrier_t',2) if any(p['name'].startswith('Upper_module_front_carrier') for p in parts) else 3.5
     colors=['#304553','#88949a','#ad976e','#c2aa78','#d0d7dc','#b39451']
     # Panel, mesh, washer and spacer share the same M3 screw axis.
     layers=[(-6.2144,1.5,9),(-4.7144,.9144,9),(-3.8,.8,9),(-3,3,6),(0,carrier,9),(carrier,1.5,6.35)]
@@ -514,12 +523,12 @@ def card(c,p,rect):
     tx=x+w*.6;tw=w*.38;yy=y+h-58
     yy=paragraph(c,'Formed envelope '+ ' x '.join(fmt(b[k+3]-b[k]) for k in range(3))+'.',tx,yy,tw,9)
     if p['name'].startswith('Crossbar_side_ledge_'):
-        yy=paragraph(c,'Top hole axes: 9 apart. Wall hole axes: 12 apart. All four holes diameter 5.41 for M4 press nuts.',tx,yy,tw,9)
+        yy=paragraph(c,SCS.get('ledge','Top hole axes: 9 apart. Wall hole axes: 12 apart. All four holes diameter 5.41 for M4 press nuts.'),tx,yy,tw,9)
     if p['name']=='Removable_chassis_crossbar':
-        yy=paragraph(c,'Top pairs: 9 apart, 9.5 from each end; Y offsets 10.5 / 19.5 from front edge.',tx,yy,tw,9)
+        yy=paragraph(c,SCS.get('crossbar_top','Top pairs: 9 apart, 9.5 from each end; Y offsets 10.5 / 19.5 from front edge.'),tx,yy,tw,9)
         rear=cq.Workplane(obj=shape).faces('>Y').val()
         projection(c,[rear],(x+12,y+30,w*.56,90),axis=1,dim=False)
-        paragraph(c,'Rear face: 20 holes diameter 4.22; pairs 12 apart, pitch 40.64. Installed Y163.2; GPU noses Y200.4: gap 37.2.',x+15,y+99,w*.55,8)
+        paragraph(c,SCS.get('crossbar_rear','Rear face: 20 holes diameter 4.22; pairs 12 apart, pitch 40.64. Installed Y163.2; GPU noses Y200.4: gap 37.2.'),x+15,y+99,w*.55,8)
     # Hole family leaders annotate the face, while the full CSV retains every center.
     fs=[f for f in faces if abs(f.normalAt().toTuple()[axis])>.999]
     station=largest.Center().toTuple()[axis]
@@ -533,6 +542,7 @@ def card(c,p,rect):
         if abs(diameter-4.22)<.001:label=f'{len(group)} M3 press-nut holes: diameter 4.22 +0.08/-0.00'
         elif abs(diameter-5.41)<.001:label=f'{len(group)} M4 press-nut holes: diameter 5.41 +0.08/-0.00'
         elif abs(diameter-2.5)<.001:label=f'{len(group)} M3 x 0.5 tapped centers; diameter 2.5 pilot'
+        elif abs(diameter-2.6)<.001:label=f'{len(group)} M3 x 0.5 holes tapped by SendCutSend; draw diameter 2.6'
         elif p['name'].startswith('U_shaped_body') and diameter>15:label=f'{len(group)} formed boss bases diameter {fmt(diameter)}; M3 tapped centers. Do not drill the boss outline.'
         ij=[k for k in range(3) if k!=axis]
         coords=[]
@@ -582,23 +592,25 @@ def rear_joint_diagram(c, parts, rect):
     x,y,w,h=rect
     c.setStrokeColor(GREY);c.rect(x,y,w,h)
     c.setFillColor(INK);c.setFont('Helvetica-Bold',10)
-    c.drawString(x+12,y+h-18,'Rear frame riveted to integral body returns')
+    j=SCS.get('joint',dict(radius='R1.5',rx=8,frame='2 mm rear frame',limit=483,text=None,part='Rear_frame_rivet_1',extra=(),
+                            hole='Rivet hole DIA 3.4 +0/-0.1; R1.7',head='Factory head outside',tail='Formed tail envelope',title='Rear frame riveted to integral body returns'))
+    c.drawString(x+12,y+h-18,j['title'])
     frame=next(p for p in parts if p['group']=='rear_vent')
     body=next(p for p in parts if p['name'].startswith(('U_shaped_body_', 'Upper_module_U_body_')))
-    rivet=next(p for p in parts if p['name']=='Rear_frame_rivet_1')
+    rivet=next(p for p in parts if p['name']==j['part'])
     z=bounds(frame['shape'])[2]+12
     section=box(-1,483,z-.1,24,15,.2)
-    shapes=[p['shape'].intersect(section) for p in (body,frame,rivet)]
+    shapes=[p['shape'].intersect(section) for p in [body,frame,rivet]+[q for q in parts if q['name'] in j['extra']]]
     mp=projection(c,shapes,(x+12,y+78,w*.49,h-115),axis=2,dim=False)
-    leader(c,mp((1.5,488.5,z)),'Body return: R1.5 inside bend',x+18,y+70,w*.45)
-    leader(c,mp((8,490,z)),'Rivet hole DIA 3.4 +0/-0.1; R1.7',x+18,y+40,w*.46)
-    leader(c,mp((8,493.9,z)),'Factory head outside',x+210,y+h-42,w*.28)
-    leader(c,mp((20,492.5,z)),'2 mm rear frame',x+285,y+100,w*.24)
-    leader(c,mp((8,487.5,z)),'Formed tail envelope',x+220,y+70,w*.25)
+    leader(c,mp((1.5,488.5,z)),'Body return: '+j['radius']+' inside bend',x+18,y+70,w*.45)
+    leader(c,mp((j['rx'],490,z)),j['hole'],x+18,y+40,w*.46)
+    leader(c,mp((j['rx'],493.9,z)),j['head'],x+210,y+h-42,w*.28)
+    leader(c,mp((20,492.5,z)),j['frame'],x+285,y+100,w*.24)
+    leader(c,mp((j['rx'],487.5,z)),j['tail'],x+220,y+70,w*.25)
     c.setStrokeColor(BLUE);c.setDash(3,3)
-    c.line(*mp((1.8,483,z)),*mp((22,483,z)));c.setDash()
-    leader(c,mp((20,483,z)),'Cartridge rear limit Y483',x+270,y+40,w*.25)
-    text=('Top section through left rivet; right side mirrors it. Body thickness 1.5; frame thickness 2. '
+    c.line(*mp((1.8,j['limit'],z)),*mp((22,j['limit'],z)));c.setDash()
+    leader(c,mp((20,j['limit'],z)),'Cartridge rear limit Y'+fmt(j['limit']),x+270,y+40,w*.25)
+    text=j['text'] or ('Top section through left rivet; right side mirrors it. Body thickness 1.5; frame thickness 2. '
           'Return width 15. Hole axis X8 from left wall (X432 at right), 12 from each return end. '
           'Four rivets 97525A218; grip 3.5. Factory head outside; formed tail inside. '
           'Rivet before installing cartridge, mesh or lid. Inside tail envelope DIA 6.5 x 4.5. '
@@ -608,6 +620,37 @@ def rear_joint_diagram(c, parts, rect):
     assert end>y+10, ('Rear joint detail overflow',end,y)
 
 
+def scs_text(report):
+    """Module book text for the SendCutSend build; values come from the package report."""
+    sv=report['service_crossbar'];rc=report['fixed_rear_closure']
+    ya,yb=sv['span_y_mm'];gap=sv['gpu_nose_y_mm']-yb;ledge=sv['fixed_bracket_y_mm'][1]
+    axis_z=sv['custom_support_interface']['hole_centres_local_mm'][0][2]
+    return dict(ear='Screw_mounted_rack_ear_left',
+        ear_text='Separate .074 in rack ear, R1.6 bend; rack slots allow -0.45 / +0.7 mm. M4 side screws into SendCutSend nuts. Use rated rails or shelf for chassis weight.',
+        crossbar_text=f'Remove four top M4 x 8 screws to lift the crossbar. Bar centered above cable angles at Y148.2; rear face Y{fmt(yb)} leaves {fmt(gap)} to GPU noses; ledges end at Y{fmt(ledge)}. Twenty M3 nuts accept custom printed supports.',
+        footprint=f"Nominal footprint 440 W x 485 D; height 221.75. Rear returns add 6.5 depth; lid adds {fmt(rc['lid_rear_y_mm']-485)}; module cable cap adds 18.38. Rack face 482.6 W. Front frame projects 6.21; front fastener envelopes reach 9.21.",
+        order='Assembly order (SendCutSend build): SendCutSend installs every nut. Rivet the rear sill to the floor and the rear frame to the body returns; attach the lid adapter; fit the bearing frame, shimmed as measured; prepare the cartridge on a bench (rivet the stiffeners, drop in the toe comb, fit panel and shelf); fit PCB and GPUs; seat the cartridge, connect cables, then fit crossbar, lid and front mesh.',
+        shelf='Separate .074 in shelf: 21 SendCutSend-tapped M3 holes, draw 2.6; sits on the panel top edge, located by flush tabs.',
+        toe='Toe comb: 10.79 x 1.30 notches; 20 rear tabs in panel slots and 4 front tabs in tray slots locate it. No weld.',
+        adapter='Replacement-lid adapter: ring 436 wide between the OEM walls, .059 in sheet, R1.6 integral returns. OEM side returns stay undrilled: transfer-drill on assembly. Six SendCutSend M3 nuts locate the module at X12 / X428.',
+        entry='Rear MCIO opening is 140 x 33.9 below the cap web with the cap removed. The rear screen and entry frame stay installed. Base M3 x 5 screws in tapped frame holes; cap M3 x 8 screws in SendCutSend nuts on the frame front face.',
+        crossbar_section=(sv['channel_mm'][2],round(axis_z,3)),
+        crossbar_origin=f"Local origin: lower-front-left of bar. First pair X13.075 / 25.075; axes Z{fmt(axis_z)}, Y{fmt(yb-ya)}. Bar 431 x {fmt(yb-ya)} x {fmt(sv['channel_mm'][2])}.",
+        hardware_note='SendCutSend installs every self-clinching nut, including the twenty crossbar nuts. Custom printed supports and their screws are separate. Metric M3 x 0.5 / M4 x 0.7 threads. Four M3 x 6 screws attach the rear frame to nuts in the body returns; aluminum rivets 97447A801 join the front cover, rear sill and tray stiffeners. Fit 0.5 mm M3 washers as shims where the stack report calls for them.',
+        nut_row=('SendCutSend M3 / M4 nuts','Self-clinching nuts installed by SendCutSend (PEM S-M3-0 / S-M4-0 class) in 4.22 / 5.41 holes. Tapped M3 holes are drawn 2.6.'),
+        carrier_t=1.88,
+        ledge='Top nut axes X12 / X24, 12 apart; wall nut axes Z388 / Z400, 12 apart. All four holes diameter 5.41 for SendCutSend M4 nuts.',
+        crossbar_top='Top slots 4.5 x 9.5 at X12 / 24 / 416 / 428, Y148.2; +/-2.5 mm along the bar.',
+        crossbar_rear=f'Rear face: 20 holes diameter 4.22; pairs 12 apart, pitch 40.64. Installed Y{fmt(yb)}; GPU noses Y200.4: gap {fmt(gap)}.',
+        joint=dict(radius='R1.6',rx=10,frame='.074 in rear frame',limit=483,part='Rear_frame_M3x6_1',extra=('Rear_frame_SCS_nut_M3_1',),
+                   hole='Screw hole DIA 3.4; SendCutSend M3 nut on the return',head='M3 x 6 screw head outside',tail='SendCutSend nut inside',
+                   title='Rear frame screwed to integral body returns',
+                   text=(f"Top section through left screw; right side mirrors it. Body .059 in; frame .074 in (1.88). Return width 16.5; hole axis X10. "
+                         f"Four M3 x 6 screws into SendCutSend nuts on the returns replace the rivets; the nuts reach Y{fmt(rc['inside_nut_front_y_mm'])} inside. "
+                         f"Cartridge rear Y483 between the walls, Y483.5 at the shelf and Y485 at the side returns; bend tangent Y{fmt(rc['rear_return_tangent_y_mm'])}; frame front Y491.5. "
+                         'Worst-case clearances: scs-stackups.json.')))
+
+
 def build(root,modular):
     names=('modular','modular-120-80','modular-180') if modular else ('nine-u','nine-u-180','nine-u-120')
     variants={name:load(root/name) for name in names};parts=variants[names[0]]
@@ -615,6 +658,8 @@ def build(root,modular):
         rear=next(p for p in pp if p['group']=='rear_vent')
         rear['_drawing_mesh']=[p for p in pp if p['group']=='rear_mesh']
     report=json.loads((root/names[0]/'manufacturing-changes.json').read_text())
+    SCS.clear()
+    if modular and fabricator.from_report(report)=='sendcutsend':SCS.update(scs_text(report))
     out=root/('module-drawings.pdf' if modular else 'full-chassis-drawings.pdf')
     book=Book(out,'RM53-502 upper module' if modular else '9U full chassis')
     allparts={}

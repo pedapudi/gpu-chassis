@@ -92,7 +92,7 @@ def apply(parts):
         add(parts,'Rear_MCIO_upper_brush_strip',box(150,487.2,notch+17.5,140,1,14.45),'brush','reference',color='#303a41')
     mesh_ranges=([(14,128),(312,426)] if modular else [(14,426)])
     for i,(xa,xb) in enumerate(mesh_ranges):
-        lower_x=(xa+4,xb-4) if modular else (18,220,422)
+        lower_x=(xa+4,xb-4) if modular else (20,220,420)
         upper_x=(max(xa+4,42),min(xb-4,398)) if modular else (42,220,398)
         fixes=[(x,bottom+8) for x in lower_x]+[(x,top-8) for x in upper_x]
         blank=rounded_plate(xa,485.5,bottom+4,xb-xa,.9144,height-8,3)

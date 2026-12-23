@@ -22,7 +22,11 @@ import fabricator as fab
 from sheetmetal import unfold, bounds
 
 AXES = 'xyz'
-HOLE_ROLES = ((4.22, 'nut M3'), (5.41, 'nut M4'), (2.6, 'tap M3'), (2.5, 'formed thread pilot'))
+HOLE_ROLES = ((4.22, 'nut M3'), (5.41, 'nut M4'), (7.14, 'standoff M4'), (2.6, 'tap M3'), (2.5, 'formed thread pilot'))
+
+
+# Hardware SCS presses into the sheet, by hole role.
+INSERTS = {'nut M3': fab.SCS_NUTS['M3'], 'nut M4': fab.SCS_NUTS['M4'], 'standoff M4': fab.SCS_STANDOFF}
 
 
 def hole_role(diameter):
@@ -258,16 +262,16 @@ def analyze(part):
         record['edge_to_bend_centerline_mm'] = round(to_centre, 3) if to_centre is not None else None
         row['holes'].append(record)
         role = h['role']
-        if role.startswith('nut'):
-            spec = fab.SCS_NUTS[role[-2:]]; need = spec['min_center_to_edge']
+        if role in INSERTS:
+            spec = INSERTS[role]; need = spec['min_center_to_edge']
             for key, label in (('centre_to_edge_mm', 'edge'), ('centre_to_other_hole_mm', 'other hole'), ('centre_to_bend_tangent_mm', 'bend')):
                 if record[key] < need - 1e-6:
                     row['violations'].append(dict(rule='hardware_' + label.replace(' ', '_'), detail=f'{role} center {record[key]:.2f} mm from {label}; SCS needs {need}',
                                                   diameter=h['diameter'], measured_mm=record[key], required_mm=need))
             for o in holes:
-                if o is h or not o['circle'] or not o['role'].startswith('nut'):
+                if o is h or not o['circle'] or o['role'] not in INSERTS:
                     continue
-                other = fab.SCS_NUTS[o['role'][-2:]]
+                other = INSERTS[o['role']]
                 need_c = spec['same_sku_spacing'] if o['role'] == role else max(need + other['hole'] / 2, other['min_center_to_edge'] + spec['hole'] / 2)
                 dist = math.dist(h['centre'], o['centre'])
                 if dist < need_c - 1e-6:
@@ -279,7 +283,7 @@ def analyze(part):
             if t < tap['min_thickness'] - 1e-6:
                 row['violations'].append(dict(rule='tap_thickness', detail=f'M3 tap in {t} mm sheet', diameter=h['diameter']))
             if record['centre_to_edge_mm'] < tap['min_center_to_edge'] - 1e-6 or record['centre_to_other_hole_mm'] < tap['min_center_to_edge'] - 1e-6:
-                row['violations'].append(dict(rule='tap_edge', detail=f"M3 tap {min(record['centre_to_edge_mm'], record['centre_to_other_hole_mm']):.2f} mm from an edge; SCS needs 4.5",
+                row['violations'].append(dict(rule='tap_edge', detail=f"M3 tap {min(record['centre_to_edge_mm'], record['centre_to_other_hole_mm']):.2f} mm from an edge; SCS needs {tap['min_center_to_edge']}",
                                               diameter=h['diameter']))
             if sorted(size)[0] < tap['min_part_mm'][0] - 1e-6 or sorted(size)[1] < tap['min_part_mm'][1] - 1e-6:
                 row['violations'].append(dict(rule='tap_part_size', detail=f'M3 tap in a {size[0]:.1f} x {size[1]:.1f} part; SCS needs 1 x 1.5 in', diameter=h['diameter']))
@@ -297,7 +301,7 @@ def analyze(part):
     hanging = any((h['circle'] and h['diameter'] >= fab.POWDER_COAT['hanging_hole_mm']) or (not h['circle'] and h['size'] >= fab.POWDER_COAT['hanging_hole_mm'])
                   for h in holes)
     b3 = bounds(shape)
-    row['finish'] = finishes(t, any(r.startswith('nut') for r in hardware), size, [b3[k + 3] - b3[k] for k in range(3)], hanging)
+    row['finish'] = finishes(t, any(r in INSERTS for r in hardware), size, [b3[k + 3] - b3[k] for k in range(3)], hanging)
     if not row['finish']['powder_coat']['feasible'] and not row['finish']['g90']['feasible']:
         row['violations'].append(dict(rule='finish', detail='Neither SCS powder coat nor G90 can be ordered for this part'))
     return row

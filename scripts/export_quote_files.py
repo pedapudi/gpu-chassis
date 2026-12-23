@@ -1,13 +1,14 @@
 """Export SendCutSend quote files for the 5U module from a consolidated SendCutSend build.
 
-Usage: python scripts/export_quote_files.py CONSOLIDATED OUTPUT
+Usage: python scripts/export_quote_files.py CONSOLIDATED OUTPUT [modular | modular-120-80 | modular-180]
 
-Writes one STEP per distinct custom sheet part of the `modular` (3 x 140 mm)
-configuration, plus the fan carriers of the other two module
-configurations, in local part coordinates. Also writes:
+Writes one STEP per distinct custom sheet part of one fan configuration
+(default `modular`, 3 x 140 mm), in local part coordinates. The three
+configurations differ only in the front plate. Also writes:
   quantities.csv  file, quantity per module and the recommended spares
   materials.csv   file, quantity, SCS material and gauge, finish, hardware per
                   hole diameter, expected bend count and flat size
+  other-items.csv everything else to buy, make or cut for the same module
 The checklist, spares and finish notes come from SENDCUTSEND.md.
 """
 import collections
@@ -24,50 +25,53 @@ from scs_rules import analyze
 import fabricator
 
 # Cheap parts that are easy to damage in assembly or depend on unmeasured supplier parts.
-SPARES = {'Upper_bank_toe_receiver_segment': 3, 'GPU_bracket_tapped_shelf': 1, 'Rear_MCIO_removable_folded_brush_cap': 1,
-          'Crossbar_side_ledge': 2, 'Replacement_lid_adapter_with_undrilled_OEM_side_returns': 1, 'Tray_handhold': 1,
-          'power_side_cable_restraint_angle': 1, 'signal_side_cable_restraint_angle': 1}
+SPARES = {'GPU_bracket_tapped_shelf': 1, 'Rear_MCIO_removable_folded_brush_cap': 1, 'Crossbar_side_ledge': 2, 'Tray_handhold': 1,
+          'power_side_cable_restraint_angle': 1, 'signal_side_cable_restraint_angle': 1, 'Front_corner_angle_left': 1, 'Front_corner_angle_right': 1}
 FINISH_LABEL = {'g90': 'G90 galvanized (no coating)', 'powder_coat': 'CRS + SCS powder coat'}
 
 
 def hardware_summary(row):
     groups = collections.OrderedDict()
     for h in sorted(row['holes'], key=lambda h: h['diameter_mm']):
-        if h['role'] in ('nut M3', 'nut M4', 'tap M3'):
+        if h['role'].startswith(('nut ', 'standoff ', 'tap ')):
             key = (h['diameter_mm'], h['role'])
             groups[key] = groups.get(key, 0) + 1
     return '; '.join(f'{d:g} mm: {role} x{n}' for (d, role), n in groups.items()) or 'none'
 
 
-def main(source, out):
+def main(source, out, variant='modular'):
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob('*.step'):
         old.unlink()
-    assert fabricator.of_package(source / 'modular') == 'sendcutsend', 'Export from a --fabricator sendcutsend build'
-    rows = []
-    for variant in ('modular', 'modular-120-80', 'modular-180'):
-        index = json.loads((source / variant / 'parts-index.json').read_text())
-        parts = {p['name']: p for p in load(source / variant)}
-        counts = collections.Counter(r['step_part'] for r in index)
-        for step_part, quantity in counts.items():
-            r = next(r for r in index if r['step_part'] == step_part)
-            p = parts[r['part']]
-            if p['name'].startswith('Stock_hex_') or p['group'] == 'printed_adapter':
-                continue
-            if variant != 'modular' and not p['name'].startswith('Upper_module_front_carrier_'):
-                continue
-            check = analyze(p)
-            assert not check['violations'], (step_part, check['violations'])
-            finish = p.get('scs_finish', 'g90')
-            # The shared library prefixes module parts whose names a 9U part already uses.
-            base = step_part[len('modular_'):] if step_part.startswith('modular_') else step_part
-            name = base + '.step'
-            shutil.copy2(source / r['file'][3:], out / name)
-            rows.append(dict(file=name, quantity=quantity, spares=SPARES.get(base, 0),
-                             scs_material_and_gauge=f"{'G90 galvanized steel' if finish == 'g90' else 'Mild steel, cold rolled'} {check['gauge']} ({check['thickness_mm']:g} mm)",
-                             finish=FINISH_LABEL[finish], hardware_per_hole_diameter=hardware_summary(check),
-                             expected_bend_count=check['bend_count'], flat_size_mm=' x '.join(f'{v:.1f}' for v in check['flat_size_mm']),
-                             configuration=variant))
+    folder = source / variant
+    assert fabricator.of_package(folder) == 'sendcutsend', 'Not a SendCutSend module package'
+    index = json.loads((folder / 'parts-index.json').read_text())
+    parts = {p['name']: p for p in load(folder)}
+    first = {r['step_part']: r for r in reversed(index)}
+    rows, others = [], []
+    for step_part, quantity in collections.Counter(r['step_part'] for r in index).items():
+        r = first[step_part]; p = parts[r['part']]
+        if p['name'].startswith('Stock_hex_') or p['group'] == 'printed_adapter':
+            others.append((p['name'], quantity, 'Cut from McMaster 92725T3' if p['name'].startswith('Stock_hex_') else 'Print last, from measured parts', r['file'][3:]))
+            continue
+        check = analyze(p)
+        assert not check['violations'], (step_part, check['violations'])
+        finish = p.get('scs_finish', 'g90')
+        # The shared library prefixes module parts whose names a 9U part already uses.
+        base = step_part.removeprefix('modular_')
+        name = base + '.step'
+        shutil.copy2(source / r['file'][3:], out / name)
+        rows.append(dict(file=name, quantity=quantity, spares=SPARES.get(base, 0),
+                         scs_material_and_gauge=f"{'G90 galvanized steel' if finish == 'g90' else 'Mild steel, cold rolled'} {check['gauge']} ({check['thickness_mm']:g} mm)",
+                         finish=FINISH_LABEL[finish], hardware_per_hole_diameter=hardware_summary(check),
+                         expected_bend_count=check['bend_count'], flat_size_mm=' x '.join(f'{v:.1f}' for v in check['flat_size_mm']),
+                         configuration=variant))
+    assert set(SPARES) <= {r['file'][:-5] for r in rows}, 'A spare names a part that is not in the order'
+    # SendCutSend installs its own nuts and standoffs, so they are not bought separately.
+    others += [(h['specification'], h['quantity'], h['McMaster_item'] or 'Order by specification', '') for h in csv.DictReader((folder / 'hardware.csv').open())
+               if not h['McMaster_item'].startswith('SCS ')]
+    with (out / 'other-items.csv').open('w', newline='') as f:
+        w = csv.writer(f); w.writerow(['item', 'quantity', 'source', 'STEP_in_package']); w.writerows(others)
     with (out / 'quantities.csv').open('w', newline='') as f:
         w = csv.writer(f); w.writerow(['file', 'quantity', 'recommended_spares', 'order_quantity'])
         for r in rows:
@@ -77,8 +81,8 @@ def main(source, out):
         w.writeheader()
         for r in rows:
             w.writerow({k: r[k] for k in w.fieldnames})
-    shutil.copy2(source / 'modular' / 'scs-stackups.json', out / 'scs-stackups.json')
-    shutil.copy2(source / 'modular' / 'sendcutsend-checks.json', out / 'sendcutsend-checks.json')
+    shutil.copy2(folder / 'scs-stackups.json', out / 'scs-stackups.json')
+    shutil.copy2(folder / 'sendcutsend-checks.json', out / 'sendcutsend-checks.json')
     with (out / 'pre-order-measurement-checklist.csv').open('w', newline='') as f:
         w = csv.writer(f); w.writerow(['item', 'measure', 'tool', 'acceptable_range', 'fits_that_depend_on_it', 'if_out_of_range'])
         w.writerows(CHECKLIST)
@@ -87,39 +91,38 @@ def main(source, out):
 
 # Every module dimension that depends on a physical part not yet measured.
 CHECKLIST = [
-    ('RM53-502 chassis', 'Inner wall span at the lid line, front, middle and rear', 'Inside caliper or 500 mm caliper', '435.6 to 438.5 mm',
-     'Adapter returns (435 mm over the return faces)', 'Below 435.6: do not order the adapter; widen the gap in sendcutsend.py. Above: shim the returns.'),
-    ('RM53-502 chassis', 'Wall thickness and wall-top height above the chassis floor', 'Caliper, height gauge', '1.0 to 2.0 mm; tops level within 0.5 mm',
-     'Adapter ring seating and gasket', 'Adjust the gasket thickness.'),
-    ('RM53-502 chassis', 'OEM lid screw positions on both walls (transfer from the removed lid)', 'Transfer punch, scale', 'Any, at least 6 mm below the wall top',
-     'Adapter returns are blank and drilled on assembly', 'None needed; drill on assembly.'),
-    ('RM53-502 chassis', 'Rear fan-cage depth and height behind the 485 mm body', 'Tape, square', 'Cage top below Z220 (module floor) in module coordinates',
-     'Rear cap and lid envelope (cap reaches Y503.4)', 'Keep the cap above the cage or remove the cap during installation.'),
-    ('Rack and rails', 'Rail hole spacing across the rack (EIA 465.1 mm) and hole type', 'Tape, caliper', '465.1 +/- 1.0 mm; square holes with M6 cage nuts',
-     'Rack-ear slots (-0.45 / +0.7 mm) plus cage-nut float', 'Ream the ear slots outward or use floating cage nuts.'),
-    ('Rack and rails', 'Rail or shelf inner-member width and the module side-wall holes at Z233.5', 'Caliper', 'Rail screw tips must stop 1.0 mm short of the bearing-frame flanges',
-     'Bearing-frame flanges behind the wall rail holes at Y240 / Y380', 'Use shorter rail screws or spacers.'),
-    ('Miwin MG-SW510B backplane', 'Six mounting-hole positions and diameters', 'Caliper on the board, or supplier drawing', 'Holes 3.2 to 3.5 mm',
-     'Printed adapter insert pilots only', 'Reprint the adapters; no sheet-metal change.'),
-    ('Miwin MG-SW510B backplane', 'Socket pitch (20.32 / 40.64) and the first-socket offset from the mounting holes', 'Pin gauge in the slots, caliper',
-     'Cumulative pitch error under +/-0.1 mm over 406.4 mm; offset within +/-1.0 mm of the model', 'Shelf taps (+/-1.0 float), apertures (+/-1.5 cartridge shift), toe comb (self-aligning)',
-     'If the offset exceeds 1 mm, change the printed adapter hole pattern.'),
-    ('GPU brackets (each model)', 'Toe tab width, thickness and position from the screw notch', 'Caliper', 'Width 10.19 +/- 0.02; thickness 0.86 +/- 0.05; position +/- 0.1',
-     'Toe comb: 0.6 lateral and 0.44 fore-aft clearance', 'Order the spare comb segments with notches opened 0.2 mm in sendcutsend.py.'),
-    ('GPU brackets (each model)', 'Screw-notch width and the I/O opening width', 'Caliper', 'Notch at least 4.2 mm; I/O opening at most 12.06 mm wide',
-     'Shelf tap alignment (+/-0.71 notch play) and 15 mm rear apertures', 'Use a bracket with a wider notch or shift the cartridge.'),
-    ('GPU cards', 'Card length to the bracket and power-plug position', 'Tape', 'Card nose at Y200.4 or rearward; plugs below Z303.6',
-     'Crossbar clearance (34.7 mm to the noses) and handholds', 'Re-check the crossbar position.'),
+    ('RM53-502 chassis', 'Lid thickness and flatness at the six module holes', 'Caliper, straightedge', 'Within the grip range of the chosen M4 rivet nuts; flat within 1 mm over 440 x 330',
+     'Module mounting (six M4 x 8 screws)', 'Choose rivet nuts for the measured thickness.'),
+    ('RM53-502 chassis', 'Free height under the lid at the six rivet nuts and the two 195 x 65 cable passages', 'Depth gauge', 'At least 12 mm at the nuts; passages clear of the case frame',
+     'Rivet nuts (10 mm long) and the internal cables', 'Move the holes in sendcutsend.py and the lid together before ordering the body.'),
+    ('RM53-502 chassis', 'What stands above the lid behind Y485', 'Tape, square', 'Nothing above the lid plane within 21 mm behind the module floor',
+     'Wall ends (Y505.5) and cable cap (Y503.4)', 'Remove or relocate the obstruction.'),
+    ('Rack', 'Clear opening between the front posts', 'Tape', 'At least 448 mm', 'Side screw heads: 446.2 mm overall', 'Do not order; the side screws need countersinking.'),
+    ('Rack', 'Hole spacing across the rack (EIA 465.1 mm) and hole type', 'Tape, caliper', '465.1 +/- 2.5 mm; M6 or 10-32 screws',
+     'Front-plate rack slots 9.5 x 6.6', 'Widen the rack slots in sendcutsend.py.'),
+    ('Rack', 'Shelf or rail load rating for the complete server', 'Data sheet', 'At least 70 kg', 'The front plate only locates the chassis', 'Use a stronger shelf.'),
+    ('Miwin MG-SW510B backplane', 'Eleven mounting-hole positions and diameters', 'Caliper on the board, or supplier drawing', 'Any; the model holds photo estimates, about +/-1 mm',
+     'Printed adapter bosses only', 'Enter the measured holes, then print; no sheet-metal change.'),
+    ('Miwin MG-SW510B backplane', 'PCB thickness and card-edge seat height above the PCB', 'Caliper, depth gauge with a card seated', 'Any; nominal 2.50 and 3.40 mm',
+     'Printed boss height', 'Set the boss height from the measured values, then print.'),
+    ('Miwin MG-SW510B backplane', 'Socket pitch (40.64) and the socket positions from the mounting holes', 'Caliper',
+     'Cumulative pitch error under +/-0.1 mm over 406.4 mm', 'Shelf taps, toe notches and apertures', 'An equal offset of all sockets is taken up in the print; a pitch error is not.'),
+    ('GPU brackets (each model)', 'Toe tab width', 'Caliper', 'At most 10.35 mm', 'Tray notches 13.2 wide', 'Widen TOE_NOTCH in sendcutsend.py before ordering the tray.'),
+    ('GPU brackets (each model)', 'Screw-notch width and I/O opening width', 'Caliper', 'Notch at least 4.0 mm; opening at most 12.5 mm',
+     'Shelf taps and 15 mm rear apertures', 'Use a bracket with a wider notch.'),
+    ('GPU cards', 'Card length to the bracket, thickness, cooler type and power-plug position', 'Tape', 'At most 267 mm from the bracket (nose at Y200.4 or rearward); two slots thick; blower cooler; plugs below Z303.6',
+     'Crossbar clearance (34.7 mm to the noses), handholds and airflow', 'Re-check the crossbar position; open-fan cards do not suit this spacing.'),
+    ('Power', 'Total of eight GPU power limits plus the host, against the power supplies and the wall circuit', 'Data sheets', 'Below the supply rating with margin',
+     'The module has no power supply of its own', 'Settle the power plan before ordering.'),
     ('Fans', 'Frame size, thickness and mounting-hole pitch for the chosen fan option', 'Caliper', '140 / 120 / 80 / 180 mm frames to the pitches on sheet 5; thickness 25 (32 for 180)',
-     'Carrier fan holes and openings', 'Use the matching carrier; slots allow 2.5 mm.'),
+     'Front-plate fan slots and openings', 'Export the matching configuration; slots allow +/-1.75 mm.'),
     ('Fans', 'Fan screw length and thread type', 'Caliper', 'Penetration 7 to 8 mm into the plastic frame',
-     'Fan screws through the 1.88 mm carrier', 'Change screw length.'),
+     'Fan screws through the 1.88 mm front plate', 'Change screw length.'),
     ('MCIO cables and plugs', 'Plug body size, cable diameter and bend radius', 'Caliper', 'Plug within 35 x 14 mm; cable bend fits the 140 x 33.9 mm entry',
      'Rear cable entry with the cap removed', 'Remove the base frame to pass larger plugs.'),
-    ('SendCutSend stock', 'Actual sheet thickness of each gauge on arrival (not published)', 'Micrometer', '.048 1.17-1.27; .059 1.45-1.55; .074 1.83-1.93 mm',
-     'All flange-to-wall gaps and slot fits', 'Shim per the stack report.'),
+    ('SendCutSend quote', 'Bend count, flat size and hardware of every file against materials.csv', 'Quote page', 'Exact match', 'Every formed part', 'Do not order a part that SCS reads differently.'),
 ]
 
 
 if __name__ == '__main__':
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:4])

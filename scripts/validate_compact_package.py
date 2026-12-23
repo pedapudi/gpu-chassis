@@ -8,14 +8,10 @@ from pathlib import Path
 
 import fitz
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'cad_source'))
-import fabricator
-
 
 def run(root,node):
     variants=json.loads((root/'compact-package.json').read_text())['variants']
     assert len(variants)==6
-    scs=fabricator.of_package(root/'modular')=='sendcutsend'
     rows=[]
     for variant in variants:
         folder=root/variant
@@ -41,25 +37,28 @@ def run(root,node):
         hardware=list(csv.DictReader((folder/'hardware.csv').open()))
         family_hardware=list(csv.DictReader((root/(family+'-hardware-list.csv')).open()))
         def hardware_key(p):
-            if p['McMaster_item'] not in ('','Supplier screw'):return p['McMaster_item']
+            if p['McMaster_item'] not in ('','Supplier screw','Specify'):return p['McMaster_item']
+            if p['specification'].startswith(('M4','3.2 mm','#6-32')):return p['specification']
             return 'PSU factory screw' if '#6-32' in p['specification'] else 'Case fan screw'
         expected=collections.Counter()
         for p in hardware:expected[hardware_key(p)]+=int(p['quantity'])
-        # SendCutSend modules add aluminum rivets at the rear sill and tray stiffeners.
-        assert expected['97447A801']==(27 if scs and family=='module' else 12),(variant,expected['97447A801'])
-        # The SendCutSend module screws its rear frame to body-return nuts instead of riveting it.
-        assert expected['97525A218']==(0 if scs and family=='module' else 4),(variant,expected['97525A218'])
+        # Large-flange rivets hold every mesh; the module also has five sill rivets.
+        assert expected['97447A801']==(5 if family=='module' else 0),(variant,expected['97447A801'])
+        # The module screws its rear frame to the walls; the 9U rivets it to the body returns.
+        assert expected['97525A218']==(0 if family=='module' else 4),(variant,expected['97525A218'])
         supplied=collections.Counter()
         for p in family_hardware:
             if int(p[variant]):supplied[hardware_key(p)]+=int(p[variant])
         assert supplied==expected,(variant,supplied-expected,expected-supplied)
-        for filename,field in [('revision-validation.json','pass'),('service-validation.json','pass'),('fastener-audit.json','nominal_alignment_passed'),('front-clearance-validation.json','passed'),('rear-rivet-validation.json','passed'),('assembly-validation.json','passed')]:
+        assert not any('washer' in p['specification'].lower() or 'spacer' in p['specification'].lower() for p in hardware),variant
+        for filename,field in [('revision-validation.json','pass'),('service-validation.json','pass'),('fastener-audit.json','nominal_alignment_passed'),('front-clearance-validation.json','passed'),('card-datum-validation.json','passed'),('rear-rivet-validation.json','passed'),('assembly-validation.json','passed')]:
             assert json.loads((folder/filename).read_text())[field],(variant,filename)
         rows.append(dict(configuration=variant,manufactured_occurrences=len(manifest),distinct_part_STEP_files=len(catalog),parts_list_quantities_match=True,hardware_quantities_match=True,mesh_count=len(models),part_links_valid=True,javascript_syntax_valid=True))
     drawings=[]
     for family in ('full-chassis','module'):
         doc=fitz.open(root/(family+'-drawings.pdf'))
-        assert len(doc)==8
+        pages=7 if family=='module' else 8
+        assert len(doc)==pages,(family,len(doc))
         outside=[]
         for i,page in enumerate(doc):
             for b in page.get_text('blocks'):
@@ -67,20 +66,19 @@ def run(root,node):
         assert not outside,outside
         fulltext='\n'.join(p.get_text() for p in doc)
         for phrase in ('20.32 pitch','100.5','edge offsets','opening overall','square mounting','40.64'):assert phrase in fulltext,(family,phrase)
-        module_scs=scs and family=='module'
-        for phrase in (('3 mm spacer','DIA 4.22, R2.11','DIA 3.4, R1.7','40.165','34.7','R1.6 inside bend','riveted cover','DIA 3.3','97447A801','tapped by SendCutSend') if module_scs
-                       else ('3 mm spacer','DIA 4.22, R2.11','DIA 3.4, R1.7','40.165','37.2','97525A218','R1.5 inside bend','riveted cover','DIA 3.3','97447A801')):
+        for phrase in (('standoff','DIA 4.22, R2.11','80.805','34.7','R1.6 inside bend','riveted cover','DIA 3.3','97447A801','large-flange','tapped by SendCutSend') if family=='module'
+                       else ('standoff','DIA 4.22, R2.11','80.805','37.2','97525A218','R1.5 inside bend','riveted cover','DIA 3.3','large-flange','PEM SO-632-12')):
             assert phrase in ' '.join(fulltext.split()),(family,phrase)
         for phrase in ('Local and assembly coordinates: crossbar-interface.csv','Mask coating at electrical bonding contacts'):
             assert phrase not in fulltext,(family,phrase)
         if family=='full-chassis':
-            for phrase in ('DIA 76, R38','9 long x 5.5 wide, end R2.75','138 x 57','WRX90E-SAGE SE motherboard tray (EEB)'):
+            for phrase in ('DIA 76, R38','9 long x 5.5 wide, end R2.75','cut directly in the 1.2 mm rear web','WRX90E-SAGE SE motherboard tray (EEB)'):
                 assert phrase in ' '.join(fulltext.split()),phrase
-        drawings.append(dict(family=family,pages=8,outside_text=outside,catalog_links=sum(len(p.get_links()) for p in doc),direct_dimension_labels_verified=True,rendered_review='Assembly, rear interfaces, fan patterns and all part-detail sheets reviewed after adding dimensions; no pages added.'))
+        drawings.append(dict(family=family,pages=pages,outside_text=outside,catalog_links=sum(len(p.get_links()) for p in doc),direct_dimension_labels_verified=True,rendered_review='Assembly, rear interfaces, fan patterns and all part-detail sheets reviewed after adding dimensions; no pages added.'))
     (root/'package-consistency.json').write_text(json.dumps(rows,indent=2))
     (root/'viewer-validation.json').write_text(json.dumps(rows,indent=2))
     (root/'drawing-validation.json').write_text(json.dumps(drawings,indent=2))
-    print('Six inventories and viewers; two eight-page drawing books verified',flush=True)
+    print('Six inventories and viewers; two drawing books verified',flush=True)
 
 
 if __name__=='__main__':run(Path(sys.argv[1]),sys.argv[2])

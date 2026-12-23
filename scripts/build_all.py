@@ -7,7 +7,7 @@ per variant, so independent variants run in parallel.
 Usage:
   python scripts/build_all.py --out work --libs path/to/threejs-libraries [--node path/to/node]
   python scripts/build_all.py --out work --variant nine-u        # single-variant development loop
-  python scripts/build_all.py --out work --libs LIBS --fabricator sendcutsend [--finish recommended|powder_coat|g90]
+  python scripts/build_all.py --out work --libs LIBS --finish powder_coat   # another module finish
 
 The baseline is cached: work/baseline/.build-stamp.json records a hash of
 every local module that cad_source/rebuild.py imports, directly or
@@ -21,10 +21,8 @@ writes only the listed work/package/VARIANT folders and runs the per-variant
 checks; drawing books, viewer pages and consolidation need every variant.
 --fast skips the slowest checks for development; it is not a release gate.
 
-`--fabricator sendcutsend` rebuilds the three 5U module variants for
-SendCutSend after the original manufacturing revision and adds the SCS rule
-and tolerance-stack checks for them. The 9U variants and the shared baseline
-are the same as in the default `original` build.
+The 5U module is drawn for SendCutSend, so its variants also get the SCS rule
+and tolerance-stack checks. `--finish` selects their finish.
 """
 import argparse
 import ast
@@ -48,6 +46,7 @@ VARIANTS = NINE_U+MODULAR
 # write assembly-validation.json; the assembly-STEP check runs last and covers
 # all three assembly files.
 CHECKS = [('validate_revision', 'scripts/validate_manufacturing_revision.py'),
+          ('validate_datums', 'scripts/validate_card_datums.py'),
           ('validate_front', 'scripts/validate_front_clearance.py'),
           ('validate_crossbar', 'scripts/validate_service_crossbar.py'),
           ('audit_fasteners', 'scripts/audit_fastener_access.py'),
@@ -55,7 +54,7 @@ CHECKS = [('validate_revision', 'scripts/validate_manufacturing_revision.py'),
           ('validate_rivets', 'scripts/validate_rear_rivets.py'),
           ('validate_asm_steps', 'scripts/validate_assembly_steps.py')]
 FAST_SKIPS = ('validate_revision', 'validate_crossbar', 'audit_fasteners')
-# Module checks added by the SendCutSend profile.
+# Module-only checks: SendCutSend rules and tolerance stacks.
 SCS_CHECKS = [('check_scs', 'scripts/check_sendcutsend.py'), ('validate_scs_stackups', 'scripts/validate_scs_stackups.py')]
 
 
@@ -158,7 +157,6 @@ def main():
     ap.add_argument('--fast', action='store_true', help='skip the slowest checks ('+', '.join(FAST_SKIPS)+'); not a release gate')
     ap.add_argument('--force-baseline', action='store_true', help='rebuild the baseline even when its cache is current')
     ap.add_argument('--legacy-exports', action='store_true', help='also write baseline files read only by legacy package scripts')
-    ap.add_argument('--fabricator', choices=('original', 'sendcutsend'), default='original', help='fabricator profile (default original: the design as drawn)')
     ap.add_argument('--finish', choices=('recommended', 'powder_coat', 'g90'), default='recommended', help='SendCutSend finish for the module parts')
     a = ap.parse_args()
     full = not a.variant
@@ -202,9 +200,8 @@ def main():
     else:
         for v in variants:shutil.rmtree(package/v, ignore_errors=True)
     package.mkdir(parents=True, exist_ok=True)
-    profile = ['--fabricator', a.fabricator, '--finish', a.finish] if a.fabricator != 'original' else []
     for v in variants:
-        tasks.append(Task('revision-'+v, 'revision', [py, 'scripts/build_manufacturing_revision.py', base, package, v]+profile, [rebuild_task.get(v, '')], v))
+        tasks.append(Task('revision-'+v, 'revision', [py, 'scripts/build_manufacturing_revision.py', base, package, v, '--finish', a.finish], [rebuild_task.get(v, '')], v))
     if full:
         tasks.append(Task('drawings', 'drawings', [py, 'drawing_source/compact_drawings.py', package], ['revision-'+v for v in variants]))
     if a.libs:
@@ -218,11 +215,10 @@ def main():
             deps = ['revision-'+v]+(['validate_psu-'+v] if stage == 'validate_asm_steps' else [])
             command = [py, script, base, package, v] if stage == 'validate_revision' else [py, script, package/v]
             checks.append(Task(stage+'-'+v, stage, command, deps, v))
-    if a.fabricator == 'sendcutsend':
-        for stage, script in SCS_CHECKS:
-            for v in variants:
-                if v in MODULAR:
-                    checks.append(Task(stage+'-'+v, stage, [py, script, package/v], ['revision-'+v], v))
+    for stage, script in SCS_CHECKS:
+        for v in variants:
+            if v in MODULAR:
+                checks.append(Task(stage+'-'+v, stage, [py, script, package/v], ['revision-'+v], v))
     # Slow checks first, so they overlap the shorter package steps.
     tasks += sorted(checks, key=lambda t: [s for s, _ in CHECKS].index(t.stage) if t.stage in FAST_SKIPS else 99)
     if full:

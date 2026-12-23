@@ -61,8 +61,11 @@ def build_modular(full_parts,out,return_parts=False,intake='3x140',exports=True)
   assert q['shape'].Volume()>0,q['name'];parts.append(q)
  # Wide connector passages line up through the module floor and forward baffle.
  passage=[cq.Workplane().add(box(x,108.2,bottom-1,195,65,5)).edges('|Z').fillet(6).val() for x in (15,230)]
- mounting=[(x,y) for x in (10,430) for y in (80,242.5,410)]
- holes=[cyl(x,y,bottom-1,1.7,5) for x,y in mounting]
+ # Six M4 screws from inside the module enter rivet nuts in the lid sold with the RM53-502.
+ # X40/X400 clear that case's inward top rims, shelf tabs and the floor bends.
+ passage_below=[q.translate((0,0,-4)) for q in passage]
+ mounting=[(x,y) for x in (40,400) for y in (80,242.5,410)]
+ holes=[cyl(x,y,bottom-1,2.25,5) for x,y in mounting]
  floor=cut(box(0,2,bottom,W,D-2,1.5),passage+holes)
  body=union([floor,box(0,2,bottom+1.5,1.5,D-2,H-bottom-3),box(W-1.5,2,bottom+1.5,1.5,D-2,H-bottom-3)])
  bh=[]
@@ -126,7 +129,7 @@ def build_modular(full_parts,out,return_parts=False,intake='3x140',exports=True)
   add(f'Grille_captive_M3_nut_{x:g}_{z:g}',nut((x,2,z),(0,1,0),'M3'),'intake_fasteners','#b39451')
  for z in (242,320,388,430):
   for x,ax,nx in [(0,(1,0,0),3),(440,(-1,0,0),437)]:
-   add(f'Front_side_M3x8_{x}_{z}',screw((x,12,z),ax,'M3',8),'fasteners','#304553')
+   add(f'Front_side_M3x6_{x}_{z}',screw((x,12,z),ax,'M3',6),'fasteners','#304553')
    add(f'Front_side_nut_{x}_{z}',nut((nx,12,z),ax,'M3'),'fasteners','#b39451')
  # The rear sill closes the space between the module floor and removable cartridge.
  sill=union([box(1.5,469,223.75,437,1.2,20),box(1.5,470.2,223.75,1.5,13.3,20),box(437,470.2,223.75,1.5,13.3,20)])
@@ -176,49 +179,48 @@ def build_modular(full_parts,out,return_parts=False,intake='3x140',exports=True)
  add('Upper_module_lid_with_rear_tabs',union([p['shape'] for p in lid_pieces]),'lid',visible=False,pieces=lid_pieces)
  for name,shape in rc.lid_pins(W,lid_studs):
   add(name,shape,'lid_guides','#304553');parts[-1]['thread_host']='Upper_module_U_body_with_cable_passages'
- # OEM mating holes are intentionally absent: transfer from the actual removed cover.
- ring=cut(box(0,0,220,W,D,1.5),[box(15,15,219,410,455,4)]+[cyl(x,y,219,1.7,4) for x,y in mounting])
- # Joined assembly: flat ring and two welded return strips.
- adapter_pieces=[dict(name='Replacement_lid_adapter_ring',shape=ring,t=1.5,bends=[])]
- adapter_pieces+=[dict(name=f'Replacement_lid_adapter_{side}_return_strip',shape=box(x,20,205,1.5,445,15),t=1.5,bends=[]) for side,x in (('left',1.5),('right',437))]
- adapter=add('Replacement_lid_adapter_with_undrilled_OEM_side_returns',union([p['shape'] for p in adapter_pieces]),'adapter','#889ba8',pieces=adapter_pieces)
- profile('adapter_ring_no_returns_TRANSFER_OEM_HOLES',adapter,'z',221.5)
- gasket=cut(box(0,0,221.5,W,D,.75),[box(15,15,221,410,455,2)]+[cyl(x,y,221,1.7,3) for x,y in mounting])
- add('Adapter_perimeter_gasket_0p75_nominal',gasket,'gasket','#35464d','reference')
+ # The purchased lid stays on the RM53-502. The module floor is the template for its two passages and six holes.
+ lid=cut(box(0,0,219,W,D,1),passage_below+[cyl(x,y,218,3.05,3) for x,y in mounting])
+ add('RM53_502_purchased_lid_cut_from_module_floor_template',lid,'oem_reference','#889ba8','reference')
+ gasket=cut(box(0,0,220,W,D,bottom-220),[box(15,15,219,410,455,5)])
+ add('Lid_perimeter_gasket_nominal_gap',gasket,'gasket','#35464d','reference')
  for x,y in mounting:
-  add(f'Module_to_adapter_M3x8_{x}_{y}',screw((x,y,223.75),(0,0,-1),'M3',8),'adapter_fasteners')
-  add(f'Adapter_captive_nut_{x}_{y}',nut((x,y,220),(0,0,-1),'M3'),'adapter_fasteners','#b39451')
+  add(f'Module_to_lid_M4x8_{x}_{y}',screw((x,y,bottom+1.5),(0,0,-1),'M4',8),'module_mounts','#304553')
+  add(f'RM53_502_lid_M4_rivet_nut_{x}_{y}',union([cyl(x,y,220,4.75,1),cyl(x,y,210,3,10)]).cut(cyl(x,y,209,2,13)),'module_mounts','#b39451')
+  parts[-1]['specification']='M4 flat-flange rivet nut, steel, 10 long max; grip range to suit the measured RM53-502 lid'
+  parts[-2]['thread_host']=parts[-1]['name']
  # This is a size reference, not a reverse-engineered OEM chassis or motherboard layout.
- ref=union([box(0,0,0,W,D,1.5),box(0,0,1.5,1.5,D,218.5),box(438.5,0,1.5,1.5,D,218.5),box(0,0,1.5,W,1.5,218.5),box(0,483.5,1.5,W,1.5,218.5)])
+ # Its walls stop at Z219, under the 1 mm lid.
+ ref=union([box(0,0,0,W,D,1.5),box(0,0,1.5,1.5,D,217.5),box(438.5,0,1.5,1.5,D,217.5),box(0,0,1.5,W,1.5,217.5),box(0,483.5,1.5,W,1.5,217.5)])
  add('RM53_502_440x485x220_open_body_SIZE_REFERENCE_ONLY',ref,'oem_reference','#728392','reference')
  add('OEM_rear_fan_cage_530mm_total_depth_keepout',box(0,485,0,W,45,220),'oem_cage','#cb843c','clearance',False)
  # Individual preterminated cables pass through both aligned openings; all unplug before tray lift.
- for x in (100,130,160,190,244,274,304,329):
-  xx=440-x;yy=150.2 if x==329 else (170.2 if x>=244 else 165.2)
+ for x in (100,130,160,190,243,273,303,333):
+  xx=x;yy=170.2 if x>=243 else 165.2
   from build_chassis import tube
-  add(f'MCIO_vertical_service_route_{x}',tube([(xx,yy,190),(xx,yy,269.75),(xx,193.7,269.75)],3),'mcio','#337f89','reference')
- for i in range(10):
+  add(f'MCIO_vertical_service_route_{x}',tube([(xx,yy,190),(xx,yy,273.2),(xx,193.7,273.2)],3),'mcio','#337f89','reference')
+ for i in range(len(gpu_geometry.GPU_POSITIONS)):
   # Reference upper mating plugs reuse the checked full-enclosure locations.
   p=next(p for p in full_parts if p['name']==f'GPU_{i+1}_nose_power_plug_envelope')
   q=p.copy();q['shape']=q['shape'].translate((0,0,lift));parts.append(q)
  # Power service stubs pass through the openings before reaching the forward GPU plugs.
- for i in range(10):
+ for i in range(len(gpu_geometry.GPU_POSITIONS)):
   p=next(p for p in full_parts if p['name']==f'GPU_{i+1}_nose_power_plug_envelope')
   c=p['shape'].Center();px=c.x;pz=c.z+lift;nose=c.y+11
   sx=440-(24+(i%5)*16);sy=137.2+(i//5)*19;lane=113.2+(i//5)*18
   points=[(sx,sy,190),(sx,sy,250.25+(i//5)*16),(px,lane,253.25+(i//5)*16),(px,lane,pz-22),(px,nose-57,pz),(px,nose-22,pz)]
   add(f'GPU_{i+1}_paired_power_service_stub',tube(points,6),'power','#cb843c','reference')
- add('External_MCIO_rear_entry_optional_route',tube([(220,540,390+rise),(220,460,390+rise),(220,180,390+rise),(330,180,350),(330,180,269.75),(340,193.7,269.75)],3),'external_route','#337f89','clearance',False)
- add('Backplane_auxiliary_power_service_stub',tube([(352,158.2,190),(352,158.2,266.75),(367,243.2,267.75)],4),'power','#cb843c','reference')
+ add('External_MCIO_rear_entry_optional_route',tube([(220,540,390+rise),(220,460,390+rise),(220,180,390+rise),(330,180,350),(330,180,273.2),(333,193.7,273.2)],3),'external_route','#337f89','clearance',False)
+ add('Backplane_auxiliary_power_service_stub',tube([(352,158.2,190),(352,158.2,273.2),(353.2,243.2,273.2)],4),'power','#cb843c','reference')
  # Captive nuts become extruded tapped threads in the sheet that held them.
- tapped_threads=tap_captive_nuts(parts,lambda p:'nut' in p['name'] and 'DIN562' not in p['name'] and '_guide_strip_' not in p['name'])
+ tapped_threads=tap_captive_nuts(parts,lambda p:'nut' in p['name'] and 'rivet_nut' not in p['name'])
  (out/'tapped_threads.json').write_text(json.dumps(tapped_threads,indent=2))
  # With its two rear retention screws removed, the lid slides rearward off the wall studs and lifts clear.
  lid_shape=next(p['shape'] for p in parts if p['group']=='lid')
  lid_removal=rc.lid_removal_hits(lid_shape,[p for p in parts if p['group'] not in ('lid','lid_screws') and p['role']!='clearance'],overlap)
  assert not lid_removal,('Lid removal path is blocked',lid_removal[:6])
  # Floor passage fit and removable-tray travel are checked with disconnected harnesses.
- fixed=[p for p in parts if not p['moving'] and p['role']=='fabricated' and p['group'] in ('shell','guides','partition','strain_relief','adapter')]
+ fixed=[p for p in parts if not p['moving'] and p['role']=='fabricated' and p['group'] in ('shell','guides','partition','strain_relief')]
  moving=[p for p in parts if p['moving'] and p['role']!='clearance' and p['group'] not in ('fasteners','board_alternatives')]
  motion=[]
  for dz in (0,5,25,90,190,360):
@@ -250,7 +252,7 @@ def build_modular(full_parts,out,return_parts=False,intake='3x140',exports=True)
  intake_hits=sorted(map(list,{tuple(h) for h in intake_hits}))
  gpu_top=max(p['shape'].BoundingBox().zmax for p in parts if p['group']=='gpus')
  fan_rows=[dict(model=r['model'],size_mm=r['size'],depth_mm=r['depth'],count=len(r['xs']),centres_x_mm=list(r['xs']),centre_z_mm=r['z'],hole_pitch_mm=r['pitch'],air_opening_diameter_mm=r['opening'],padded_envelope_mm=r['pad'],screw_penetration_mm=10-(3 if r['pad'] else 2)) for r in rows]
- checks=dict(lid_removal_intersections=lid_removal,routing_structure_intersections=route_hits,MCIO_to_components=signal_power_hits,intake_component_intersections=intake_hits,body_width_mm=440,body_depth_mm=485,module_base_z_mm=bottom,module_height_mm=H-bottom,module_rack_units=5,combined_height_mm=H,rack_units_combined=10,OEM_body_mm=[440,485,220],OEM_with_fan_cage_depth_mm=530,upper_slot_count=21,slot_pitch_mm=20.32,intake_option=intake,fan_rows=fan_rows,all_intake_options=list(INTAKES),grille_fixing_axes_xz_mm=GRILLE_FIX,GPU_envelope_top_z_mm=gpu_top,lid_underside_z_mm=H-1.5,clearance_above_GPU_envelope_mm=H-1.5-gpu_top,chassis_fan_screw="M5 x 10 mm self-tapping case-fan screw",MCIO_opening_mm=[140,17.55],MCIO_opening_z_mm=[notch,H-1.5],MCIO_entry_location="rear cover top edge, above the GPU brackets",MCIO_connector_test_mm=[35,14],MCIO_service="Remove the two cap screws and folded upper brush cap before passing plugs. Disconnect external cables and remove the rear cover with its brush assembly before GPU or cartridge extraction.",interdeck_openings_mm=[195,65],cassette_motion=motion,OEM_lid_fit='UNVERIFIED: adapter side returns and fastener locations require the actual lid as a template',OEM_fastener_holes_modeled=0,load_support='Separate rack rails or rated shelf under the upper module; OEM lid screws provide location only',valid_shapes=len(parts))
+ checks=dict(lid_removal_intersections=lid_removal,routing_structure_intersections=route_hits,MCIO_to_components=signal_power_hits,intake_component_intersections=intake_hits,body_width_mm=440,body_depth_mm=485,module_base_z_mm=bottom,module_height_mm=H-bottom,module_rack_units=5,combined_height_mm=H,rack_units_combined=10,OEM_body_mm=[440,485,220],OEM_with_fan_cage_depth_mm=530,upper_slot_count=21,slot_pitch_mm=20.32,intake_option=intake,fan_rows=fan_rows,all_intake_options=list(INTAKES),grille_fixing_axes_xz_mm=GRILLE_FIX,GPU_envelope_top_z_mm=gpu_top,lid_underside_z_mm=H-1.5,clearance_above_GPU_envelope_mm=H-1.5-gpu_top,chassis_fan_screw="M5 x 10 mm self-tapping case-fan screw",MCIO_opening_mm=[140,17.55],MCIO_opening_z_mm=[notch,H-1.5],MCIO_entry_location="rear cover top edge, above the GPU brackets",MCIO_connector_test_mm=[35,14],MCIO_service="Remove the two cap screws and folded upper brush cap before passing plugs. Disconnect external cables and remove the rear cover with its brush assembly before GPU or cartridge extraction.",interdeck_openings_mm=[195,65],cassette_motion=motion,OEM_lid_fit='Module floor bolts to the purchased RM53-502 lid; lid thickness and internal clearances require measurement',module_mount_axes_xy_mm=mounting,load_support='Separate rack rails or rated shelf under the upper module; OEM lid screws provide location only',valid_shapes=len(parts))
  from rear_panel import gpu_rear_panel_design
  (out/'rear_panel_design.json').write_text(json.dumps(gpu_rear_panel_design(parts),indent=2))
  (out/'validation.json').write_text(json.dumps(checks,indent=2));assert not any(x['intersections'] for x in motion),motion
@@ -268,10 +270,10 @@ def build_modular(full_parts,out,return_parts=False,intake='3x140',exports=True)
    if p['role']!='clearance' and p['group']!='board_alternatives' and not gpu_geometry.cable_route(p):
     combined.add(p['shape'],name=p['name'],color=color)
     if p['group']!='oem_reference':asm.add(p['shape'],name=p['name'],color=color)
-   if p['role']=='fabricated' and p['group'] in ('shell','rear_vent','lid','adapter','external_entry','intake_grilles','fan_adapters'):
+   if p['role']=='fabricated' and p['group'] in ('shell','rear_vent','lid','external_entry','intake_grilles','fan_adapters'):
     cq.exporters.export(p['shape'],str(out/'formed_parts'/f"{p['name']}.step"))
    vs,fs=p['shape'].tessellate(.7,.25);meshes.append({k:p[k] for k in ('name','group','color','role','visible','moving')}|dict(vertices=[[round(v.x,4),round(v.y,4),round(v.z,4)] for v in vs],faces=fs))
-  asm.export(str(out/'upper_gpu_module.step'));combined.export(str(out/'modular_assembly.step'));cq.exporters.export(adapter,str(out/'replacement_lid_adapter.step'))
+  asm.export(str(out/'upper_gpu_module.step'));combined.export(str(out/'modular_assembly.step'))
   gpu_geometry.neutral_headers(out)
   (out/'model_meshes.json').write_text(json.dumps(dict(parts=meshes,parameters=checks,cable_paths=[]),separators=(',',':')))
  (out/'parts.csv').write_text('name,group,role,moves_with_cassette\n'+'\n'.join(f"{p['name']},{p['group']},{p['role']},{p['moving']}" for p in parts)+'\n')

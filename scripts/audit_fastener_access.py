@@ -51,7 +51,7 @@ def screw_geometry(part):
 def run(folder):
     BOUND_CACHE.clear();parts=load(folder)
     structural=sheet_parts(parts)
-    screws=[p for p in parts if p.get('catalog','').startswith(('92005','92010')) or 'self_tapping' in p['name'] or '6_32x' in p['name']]
+    screws=[p for p in parts if p.get('catalog','').startswith(('92005','92010')) or '_flat_side_screw_' in p['name'] or 'self_tapping' in p['name'] or '6_32x' in p['name']]
     targets=[]
     for p in parts:
         if p['role']=='fabricated' or ('nut' in p['name'].lower() or 'PEM_' in p['name'] or 'heat_insert' in p['name']):
@@ -99,7 +99,7 @@ def run(folder):
                 metal_intersections=[r for r in rows if r.get('metal_intersections')],
                 obstructed_tool_paths=[r for r in rows if r.get('tool_path_obstructions')],screws=rows,
                 custom_support_attachment_count=len(attachment_errors),custom_support_maximum_axis_error_mm=max(attachment_errors),
-                nominal_alignment_passed=not unresolved and not any(r.get('metal_intersections') for r in rows) and len(attachment_errors)==20 and max(attachment_errors)<.001,
+                nominal_alignment_passed=not unresolved and not any(r.get('metal_intersections') for r in rows) and len(attachment_errors)==interface['quantity'] and max(attachment_errors)<.001,
                 all_screws_accessible_without_removing_parts=not any(r.get('tool_path_obstructions') for r in rows),
                 qualification='Nominal geometric audit. Listed tool obstructions require an explicit assembly/service sequence; no blanket access approval is implied. Supplier threads, rack access and unmodeled hardware need physical verification.')
     (folder/'fastener-audit.json').write_text(json.dumps(result,indent=2))

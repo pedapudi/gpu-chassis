@@ -11,13 +11,13 @@ SCREWS = {
     ('M3', 16): '92005A126', ('M4', 8): '92005A218',
     ('M4', 10): '92005A220',
 }
+FLAT_M4X10 = 'M4 x 10 flat-head screw, ISO 7046-1, 90 deg'
 DESCRIPTIONS = {
     '97525A218': '3.2 mm stainless blind rivet, 3-5 mm grip',
     '97447A801': '3.2 mm blind rivet, 1.5-3.5 mm grip',
     '92010A116': 'M3 x 6 flat-head Phillips screw, 90 deg',
     '92871A003': '3 mm spacer, 6 OD, 3.2 bore',
     '92871A009': '6 mm spacer, 6 OD, 3.2 bore',
-    '92871A011': '8 mm spacer, 6 OD, 3.2 bore',
     '94459A140': 'M3 heat-set insert, 5.7 long',
     '95185A530': 'M3 self-clinching nut',
     '95185A590': 'M4 self-clinching nut',
@@ -29,6 +29,7 @@ DESCRIPTIONS = {
     # SendCutSend-installed nuts; not McMaster-Carr items.
     'SCS S-M3-0': 'M3 self-clinching nut, SendCutSend-installed',
     'SCS S-M4-0': 'M4 self-clinching nut, SendCutSend-installed',
+    'SCS SO-M4-6': 'M4 x 6 self-clinching standoff, SendCutSend-installed',
 }
 
 
@@ -38,10 +39,13 @@ def assign(parts):
         if p['role'] not in ('fabricated', 'purchased'):
             continue
         match = re.search(r'M([34])x(\d+)', p['name'])
-        if match:
+        if '_flat_side_screw_' in p['name']:
+            p['catalog'] = ''
+            p['specification'] = FLAT_M4X10
+        elif match:
             key = ('M'+match[1], int(match[2]))
-            p['catalog'] = SCREWS[key]
-            p['specification'] = DESCRIPTIONS[p['catalog']]
+            p['catalog'] = SCREWS.get(key, '')
+            p['specification'] = DESCRIPTIONS.get(p['catalog'], f'{key[0]} x {key[1]} pan-head Phillips screw')
             if key[0] == 'M3':
                 for face in p['shape'].Faces():
                     if face.geomType() != 'CYLINDER':

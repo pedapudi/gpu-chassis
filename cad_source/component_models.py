@@ -6,17 +6,26 @@ from mounting_hardware import box,cyl,union,cut,screw,slot
 from sheetmetal import fold
 ATX_REAR_HOLES=[(6,80),(144,80),(120,6),(6,16)]
 PSU_DEPTH=175.
-BOARD_X=2.5
 BOARD_Y=165.5
-# Underside photograph: twelve obround mounting holes and three round holes.
-# The selected six supports avoid sockets and rail-end bolts; coordinates remain photo estimates.
-BOARD_MOUNT_POINTS=[(83.,171.8),(347.4,171.8),(164.5,265.3),(291.5,265.3),(164.5,381.),(291.5,381.)]
-BOARD_OBROUND_HOLES=[(x,y) for y in (265.3,381.) for x in (27.6,164.5,291.5,419.5)]+[(150.4,321.3),(291.5,321.3),(83.,171.8),(347.4,171.8)]
-BOARD_ROUND_HOLES=[(27.6,321.3),(374.,321.3),(206.8,171.8)]
+# Socket axes in construction X. They set the card and bracket positions; the board outline follows them.
+SOCKET_X=[13.8,34.12,74.76,115.40,156.04,196.68,237.32,277.96,318.60,359.24,399.88,420.20]
+# Board details are scaled from Miwin's top photo, read with its lettering upright and the brackets at the top.
+# In that view X increases to the right, as in the exported assembly, so the details are mirrored into
+# construction X (which the export mirrors back). A photo X of 0 lies at exported X1.2.
+PHOTO_MIRROR_X=(440-1.2)/2
+def from_photo(shape):return shape.mirror('YZ',(PHOTO_MIRROR_X,0,0))
+BOARD_PHOTO_X=1.8
+BOARD_X=2*PHOTO_MIRROR_X-BOARD_PHOTO_X-429
+# Mounting-hole seats in exported assembly X, Y: the narrow front end of each keyhole, then the round holes.
+# Photo-scaled, about +/-1 mm. Measure the board before printing the adapters.
+BOARD_KEYHOLES=[(29.2,432.3),(166.2,432.1),(293.0,432.1),(419.8,432.1),(152.2,375.0),(292.9,375.0),
+                (29.3,317.8),(166.2,318.1),(292.9,318.0),(419.7,317.9),(83.9,226.8),(348.9,226.8)]
+BOARD_ROUND_HOLES=[(29.5,374.9),(374.9,374.9),(208.4,226.8)]
+# Eleven supports: every row and all four ends, so no socket overhangs its support.
+BOARD_SUPPORTS=[p for p in BOARD_KEYHOLES if p not in ((152.2,375.0),(292.9,375.0))]+[(374.9,374.9)]
 def board_hole_tools(z,depth):
-    return [slot(x,y-3.25,z,6.5,3.4,depth,'y') for x,y in BOARD_OBROUND_HOLES]+[cyl(x,y,z,1.7,depth) for x,y in BOARD_ROUND_HOLES]
-
-BOARD_SLOT_X=[11.3,31.62,72.26,112.90,153.54,194.18,234.82,275.46,316.10,356.74,397.38,417.70]
+    export=[slot(x,y-1.7,z,8.4,3.4,depth,'y') for x,y in BOARD_KEYHOLES]+[cyl(x,y,z,1.7,depth) for x,y in BOARD_ROUND_HOLES]
+    return [t.mirror('YZ',(220,0,0)).translate((0,-53.2,0)) for t in export]
 
 def psu_holes():
     # After the chassis export transform, this is a proper counterclockwise rear-view rotation.
@@ -79,16 +88,18 @@ def add_psu(add, rear):
     return mounts
 
 def backplane_outline():
-    x,y=BOARD_X,BOARD_Y
-    return [(x+62,y),(x+364,y),(x+364,y+76),(x+429,y+76),(x+429,y+225),(x,y+225),(x,y+76),(x+62,y+76)]
+    x,y=BOARD_PHOTO_X,BOARD_Y
+    outline=[(x+62,y),(x+364,y),(x+364,y+76),(x+429,y+76),(x+429,y+225),(x,y+225),(x,y+76),(x+62,y+76)]
+    return [(2*PHOTO_MIRROR_X-px,py) for px,py in outline]
 
-def add_board_details(add, bz):
+def add_board_details(add_part, bz):
+    def add(name,shape,*args,**options):return add_part(name,from_photo(shape),*args,**options)
     for i,x in enumerate((91,244),1):
         y=187.5
         sink=union([box(x,y,bz,91,68,2)]+[box(x+j*4,y,bz+2,1.5,68,8) for j in range(23)])
         add(f'Miwin_switch_{i}_heatsink_photo_reference',sink,'backplane','#304553','reference',moving=True)
     # Ten additional MCIO sockets supplement the eight routed connectors along the forward edge.
-    extra=[(18,248),(45,248),(389,248),(416,248),(218,215),(218,253),(54,305.7),(54,362.2),(379.56,305.7),(379.56,362.2)]
+    extra=[(18,248),(45,248),(389,248),(416,248),(218,215),(218,253),(56.1,305.7),(56.1,362.2),(387.2,305.7),(387.2,362.2)]
     for i,(x,y) in enumerate(extra,1):
         w,d=24,10
         housing=box(x-w/2,y-d/2,bz,w,d,8).cut(box(x-w/2+1,y-d/2+1,bz+2,w-2,d-2,7))
@@ -99,4 +110,4 @@ def add_board_details(add, bz):
     for i,(x,y) in enumerate([(88,273),(115,273),(309,273),(337,273),(362,273)],1):
         add(f'Miwin_4pin_fan_header_{i}_photo_reference',box(x,y,bz,9,5,7),'backplane','#d7d6c4','reference',moving=True)
     for i,x in enumerate((206,225),1):add(f'Miwin_IPMB_header_{i}_photo_reference',box(x,177,bz,9,5,7),'backplane','#d7d6c4','reference',moving=True)
-    return extra
+    return [(2*PHOTO_MIRROR_X-x,y) for x,y in extra]

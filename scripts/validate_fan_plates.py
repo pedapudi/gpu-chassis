@@ -16,10 +16,10 @@ def run(root):
         plate=next(p for p in parts if p['name']=='Front_fan_carrier_with_side_returns')
         hh=holes(plate['shape'])
         side=sorted({(round(q['centre'][1],3),round(q['centre'][2],3)) for q in hh if q['axis']==0 and abs(q['diameter']-4.22)<.001})
-        cover=sorted({(round(q['centre'][0],3),round(q['centre'][2],3)) for q in hh if q['axis']==1 and abs(q['diameter']-4.22)<.001})
+        cover=sorted({(round(q['centre'][0],3),round(q['centre'][2],3)) for q in hh if q['axis']==1 and abs(q['diameter']-7.14)<.001})
         mesh=next(p for p in parts if p['name'].startswith('Stock_hex_') and p['group']=='intake_grilles')
         obsolete=[p['name'] for p in parts if p['name'].startswith(('Full_chassis_upper_intake_insert_','Intake_insert_'))]
-        expected_side=[(12.,z) for z in (22.,148.,205.,290.,381.45)]
+        expected_side=[(12.,z) for z in (60.,148.,205.,290.,381.45)]
         expected_cover=[(x,z) for x in (15.,425.) for z in (32.,138.,270.,383.)]
         assert side==expected_side,(variant,side)
         assert cover==expected_cover,(variant,cover)

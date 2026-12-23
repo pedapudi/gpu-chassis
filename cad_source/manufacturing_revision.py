@@ -1,7 +1,7 @@
-"""Replace adjustable PCB rails and custom punched grilles in analytic assemblies.
+"""Add the printed PCB adapters and replace custom punched grilles in analytic assemblies.
 
-The steel GPU tray carries the load. Two printed adapters locate metric
-spacers and heat-set inserts; changing the PCB pattern changes only the print.
+The steel GPU tray carries the load. Two printed adapters carry the PCB on
+bosses with heat-set inserts; changing the PCB pattern changes only the print.
 All coordinates are exported assembly coordinates, in millimeters.
 """
 import io
@@ -17,9 +17,17 @@ from mounting_hardware import box, cyl, screw, union, orient
 from sheetmetal import bounds, fold, sheet_parts
 from validity_cache import is_valid
 
+MB_STANDOFF = '#6-32 x 3/8 in self-clinching standoff (PEM SO-632-12)'
+MB_SCREW = '#6-32 x 1/4 in pan-head Phillips screw'
 VARIANTS = ('nine-u', 'nine-u-180', 'nine-u-120', 'modular', 'modular-120-80', 'modular-180')
-PRINT_THICKNESS = 8.5
-SPACER_HEIGHT = 8.0
+# The print sets the card seat: tray top to PCB underside. Print it last, sized from the assembled steel
+# and the measured board (see ENGINEERING.md); 19.95 is the nominal result.
+PRINT_BASE = 11.95
+BOSS_HEIGHT = 8.0
+BOSS_DIAMETER = 10.0
+# Rear tray screws sit forward of the corner bosses so a screw head and driver clear them.
+ADAPTER_FIXING_Y = (220., 420.)
+ADAPTER_SCREW_GRIP = 8.5
 PEM = {'M3': dict(hole=4.22, od=6.35, height=1.5, shank=.97, diameter=3., edge=4.8, stock='95185A530'),
        'M4': dict(hole=5.41, od=7.87, height=2., shank=.97, diameter=4., edge=6.9, stock='95185A590')}
 
@@ -47,9 +55,9 @@ def step_shape(part):
         shape=cq.Workplane(obj=shape).edges('|Y').fillet(part['corner_radius_mm']).val()
     for x,z,w,h in part.get('blank_notches_xz',[]):
         shape=shape.cut(box(x,b[1]-1,z,w,b[4]-b[1]+2,h))
-    holes = [cyl(x,b[1]-1,z,1.7,b[4]-b[1]+2,(0,1,0)) for x,z in part['mounting_holes_xz']]
+    holes = [cyl(x,b[1]-1,z,part.get('mounting_hole_diameter_mm',3.4)/2,b[4]-b[1]+2,(0,1,0)) for x,z in part['mounting_holes_xz']]
     holes += [cyl(x,b[1]-1,z,1.65,b[4]-b[1]+2,(0,1,0)) for x,z in part.get('rivet_holes_xz',[])]
-    return shape.cut(cq.Compound.makeCompound(holes))
+    return shape.cut(cq.Compound.makeCompound(holes)) if holes else shape
 
 
 def add(parts, name, shape, group='hardware', role='purchased', moving=False, color='#71808b', **data):
@@ -66,55 +74,54 @@ def clinch_shape(point, axis, thread):
     return orient(body.cut(cyl(0,0,-s['height']-1,s['diameter']/2,s['height']+s['shank']+2)),point,axis)
 
 
-def replace_supports(parts):
+def add_backplane_adapters(parts):
+    """Two one-piece prints: a base plate with a full-height boss at every PCB support."""
+    from component_models import BOARD_SUPPORTS
     tray = next(p for p in parts if p['name']=='GPU_tray_two_side_bends')
-    tb = bounds(tray['shape']); z = tb[2]; top = z + 1.5
-    # Remove only the four embossed rail bosses; restore the continuous tray floor.
-    for x in (20.,420.):
-        for y in (208.2,458.2):
-            tray['shape'] = tray['shape'].cut(cyl(x,y,z-.1,10.05,6.3)).fuse(cyl(x,y,z,10.05,1.5)).clean()
-    remove = ('Longitudinal_mount_rail_', 'Rail_', 'Sliding_crossbar_', 'Crossbar_',
-              'Standoff_lower_', 'M3_8mm_female_female_standoff_', 'Backplane_M3x6_')
-    parts[:] = [p for p in parts if not p['name'].startswith(remove)]
-    tray.pop('tapped', None)
+    z = bounds(tray['shape'])[2]; top = z + 1.5; base_top = top + PRINT_BASE; boss_top = base_top + BOSS_HEIGHT
     pcb = next(p for p in parts if p['name']=='Miwin_MG_SW510B_429x225_PCB_photo_reference')
     pcb_z = bounds(pcb['shape'])[2]
-    assert abs(top + PRINT_THICKNESS + SPACER_HEIGHT - pcb_z) < 1e-5
-    points = [(357.,225.),(92.6,225.),(275.5,318.5),(148.5,318.5),(275.5,434.2),(148.5,434.2)]
-    fixing = [(x,y) for x in (25.,209.5,230.5,415.) for y in (220.,439.)]
+    assert abs(boss_top - pcb_z) < 1e-5, ('Adapter height does not meet the board', boss_top, pcb_z)
+    fixing = [(x,y) for x in (25.,209.5,230.5,415.) for y in ADAPTER_FIXING_Y]
     for side, x0, x1 in [('left',10.,219.5),('right',220.5,430.)]:
-        plate = box(x0,208.2,top,x1-x0,240.,PRINT_THICKNESS)
-        # Windows leave continuous perimeter and broad webs beneath all PCB posts.
-        for yy,dd in ((241.,56.),(337.,72.)):
-            plate = plate.cut(box(x0+20,yy,top-1,x1-x0-40,dd,PRINT_THICKNESS+2))
-        pts = [(x,y) for x,y in points if x0 < x < x1]
+        plate = box(x0,208.2,top,x1-x0,240.,PRINT_BASE)
+        # Windows leave a continuous perimeter and a broad web under every boss row.
+        # The right rear window stops short of the support at X374.9.
+        for yy,dd,right in ((241.,56.,x1-20),(337.,72.,364. if side=='right' else x1-20)):
+            plate = plate.cut(box(x0+20,yy,top-1,right-x0-20,dd,PRINT_BASE+2))
+        pts = [(x,y) for x,y in BOARD_SUPPORTS if x0 < x < x1]
+        plate = plate.fuse(*[cyl(x,y,top,BOSS_DIAMETER/2,PRINT_BASE+BOSS_HEIGHT) for x,y in pts]).clean()
+        roots = [e for e in plate.Edges() if e.geomType()=='CIRCLE' and abs(e.radius()-BOSS_DIAMETER/2)<1e-6 and abs(e.Center().z-base_top)<1e-6]
+        plate = plate.fillet(1.5, roots)
         for x,y in pts:
             # A 6.7 mm blind pilot leaves 1 mm below the 5.7 mm insert.
-            plate = plate.cut(cyl(x,y,top+PRINT_THICKNESS-6.7,2.,6.8))
+            plate = plate.cut(cyl(x,y,boss_top-6.7,2.,6.8))
         for x,y in fixing:
-            if x0 < x < x1: plate = plate.cut(cyl(x,y,top-1,1.7,PRINT_THICKNESS+2))
+            if x0 < x < x1:
+                # Diameter 4.5 absorbs the board, bracket and tray position errors; the counterbore keeps the M3 x 12 screw.
+                plate = plate.cut(cyl(x,y,top-1,2.25,PRINT_BASE+2)).cut(cyl(x,y,top+ADAPTER_SCREW_GRIP,4.,PRINT_BASE))
+        assert len(plate.Solids())==1, side
         add(parts,'Printed_backplane_adapter_'+side,plate,'printed_adapter','fabricated',True,'#657ca0',
-            material='Unfilled flame-retardant PC; qualify printed material and hot creep',thickness_mm=PRINT_THICKNESS,
+            material='Unfilled flame-retardant PC; qualify printed material and hot creep',thickness_mm=PRINT_BASE,
             board_holes_xy=pts, mounting_holes_xy=[p for p in fixing if x0<p[0]<x1],
-            notes='Blind 4.0 mm insert pilots, 6.7 mm deep from top; coupon-test fit. Print flat, six walls and solid local bosses.')
-    for i,(x,y) in enumerate(points,1):
-        ins_top = top + PRINT_THICKNESS
-        insert = cyl(x,y,ins_top-5.7,2.,5.7).cut(cyl(x,y,ins_top-6,1.5,7))
+            notes='Print last: set the boss height from the assembled tray and shelf and the measured board. Blind 4.0 mm insert pilots, 6.7 mm deep from the boss tops; coupon-test fit. Print flat, six walls and solid bosses.')
+    for i,(x,y) in enumerate(BOARD_SUPPORTS,1):
+        insert = cyl(x,y,boss_top-5.7,2.,5.7).cut(cyl(x,y,boss_top-6,1.5,7))
         add(parts,f'Backplane_heat_insert_M3_{i}',insert,moving=True,color='#bc9d62',catalog='94459A140')
-        spacer = cyl(x,y,ins_top,3.,8.).cut(cyl(x,y,ins_top-1,1.6,10.))
-        add(parts,f'Backplane_metric_spacer_8mm_{i}',spacer,'standoffs',moving=True,catalog='92871A011')
-        add(parts,f'Backplane_M3x16_screw_{i}',screw((x,y,pcb_z+3),(0,0,-1),'M3',16),moving=True,
+        add(parts,f'Backplane_M3x8_screw_{i}',screw((x,y,pcb_z+2.5),(0,0,-1),'M3',8),moving=True,
             thread_host=f'Backplane_heat_insert_M3_{i}')
     for i,(x,y) in enumerate(fixing,1):
         tray['shape'] = tray['shape'].cut(cyl(x,y,z-1,PEM['M3']['hole']/2,4))
         add(parts,f'Adapter_tray_PEM_M3_{i}',clinch_shape((x,y,z),(0,0,1),'M3'),moving=True,catalog='95185A530',thread_host=tray['name'])
-        add(parts,f'Adapter_M3x12_screw_{i}',screw((x,y,top+PRINT_THICKNESS),(0,0,-1),'M3',12),moving=True,thread_host=f'Adapter_tray_PEM_M3_{i}')
+        add(parts,f'Adapter_M3x12_screw_{i}',screw((x,y,top+ADAPTER_SCREW_GRIP),(0,0,-1),'M3',12),moving=True,thread_host=f'Adapter_tray_PEM_M3_{i}')
     tray['press_fit_holes'] = [dict(centre=[x,y,z],diameter=4.22,thread='M3',axis=[0,0,1]) for x,y in fixing]
-    return dict(plate_thickness_mm=PRINT_THICKNESS,spacer_height_mm=8.,tray_top_z_mm=top,PCB_underside_z_mm=pcb_z,
-                insert='94459A140',spacer='92871A011',PCB_screw='M3 x 16',PCB_screw_insert_engagement_mm=5.,
-                insert_bottom_clearance_mm=1.,mounting_points=fixing,PCB_points=points,
-                plate_segment_size_mm=[209.5,240.,8.5],print_bed_mm=[256,256],brim_mm=5,
-                print_hole_positions='Provisional PCB photo-derived positions; measure actual board before printing')
+    return dict(plate_thickness_mm=PRINT_BASE,boss_height_mm=BOSS_HEIGHT,boss_diameter_mm=BOSS_DIAMETER,
+                adapter_height_mm=PRINT_BASE+BOSS_HEIGHT,tray_top_z_mm=top,PCB_underside_z_mm=pcb_z,
+                insert='94459A140',PCB_screw='M3 x 8',PCB_screw_insert_engagement_mm=5.5,
+                insert_bottom_clearance_mm=1.,mounting_points=fixing,PCB_points=BOARD_SUPPORTS,
+                plate_segment_size_mm=[209.5,240.,PRINT_BASE+BOSS_HEIGHT],print_bed_mm=[256,256],brim_mm=5,
+                print_hole_positions='Provisional PCB photo-derived positions; measure actual board before printing',
+                print_height='Adapter height = tray top to shelf top, minus 104.86, minus the measured slot-floor height (3.40), minus the measured board thickness (2.50)')
 
 
 def replace_grille(parts, modular):
@@ -168,20 +175,31 @@ def replace_grille(parts, modular):
 
 
 def replace_motherboard_supports(parts):
+    """Press ten #6-32 standoffs into the motherboard tray; the board then needs no loose posts, spacers or washers.
+
+    PEM SO-632-12: 5.41 hole, 5.38 barrel, 9.525 long including the sheet, 6.35 hex head flush with the tray underside,
+    6.86 minimum to an edge. #6-32 is the usual PC board screw; an M3 barrel would bear on only 0.1 mm of the board.
+    """
     posts=[p for p in parts if p['name'].startswith('Motherboard_M3_ATX_male_female_standoff_')]
     if not posts:return []
     parts[:]=[p for p in parts if p not in posts and not p['name'].startswith('Motherboard_M3x5_')]
-    positions=[]
+    tray=next(p for p in parts if p['name']=='WRX90_board_specific_replaceable_tray')
+    positions=[];under=bounds(tray['shape'])[5]-2
     for p in posts:
-        b=bounds(p['shape']);x=(b[0]+b[3])/2;y=(b[1]+b[4])/2;top=b[5];tray=top-6.5
-        key=p['name'].rsplit('_',1)[1]
-        spacer=cyl(x,y,tray+.5,3.,6.).cut(cyl(x,y,tray,1.6,8.))
-        add(parts,'Motherboard_metric_6mm_spacer_'+key,spacer,'motherboard_mounts',catalog='92871A009')
-        for name,z in [('height_washer',tray),('top_washer',top+1.57)]:
-            washer=cyl(x,y,z,3.5,.5).cut(cyl(x,y,z-.1,1.6,.7))
-            add(parts,'Motherboard_M3_'+name+'_'+key,washer,'motherboard_mounts',specification='ISO 7089 M3 washer, 7 mm OD x 0.5 mm')
-        add(parts,'Motherboard_M3x12_'+key,screw((x,y,top+2.07),(0,0,-1),'M3',12),'motherboard_mounts',thread_host=p['thread_host'])
+        b=bounds(p['shape']);x=(b[0]+b[3])/2;y=(b[1]+b[4])/2;top=b[5]
+        assert abs(top-under-9.525)<1e-6,('Standoff does not end at the board',top,under)
+        # This bore also removes the former tapped collar below the tray.
+        tray['shape']=tray['shape'].cut(cyl(x,y,under-3,5.41/2,8)).clean()
+        key=p['name'].rsplit('_',1)[1];name='Motherboard_tray_standoff_6_32_'+key
+        standoff=cyl(x,y,under,5.38/2,9.525).cut(cyl(x,y,under-1,1.7526,12))
+        add(parts,name,standoff,'motherboard_mounts',color='#b39451',specification=MB_STANDOFF,thread_host=tray['name'])
+        head=cyl(x,y,top+1.57,3.35,2.2);shank=cyl(x,y,top+1.57-6.35,1.7526,6.35)
+        add(parts,'Motherboard_6_32xquarter_inch_screw_'+key,union([head,shank]),'motherboard_mounts',color='#304553',
+            specification=MB_SCREW,thread_host=name)
         positions.append([x,y])
+    tray['tapped']=[];tray.pop('pieces',None);tray['thickness_mm']=2.
+    tray['notes']=('2 mm steel, flat. Ten self-clinching #6-32 x 3/8 in standoffs (PEM SO-632-12) in 5.41 +0.08/-0 holes, heads flush with the underside. '
+                   'Fit the board on the bench with #6-32 x 1/4 in screws, then lower the tray onto the four floor bosses.')
     return positions
 
 
@@ -238,8 +256,8 @@ def replace_collars(parts):
 
 
 def revise(parts, modular=False):
-    print('  replacing PCB rails',flush=True)
-    support=replace_supports(parts)
+    print('  adding printed PCB adapters',flush=True)
+    support=add_backplane_adapters(parts)
     motherboard=replace_motherboard_supports(parts)
     print('  building stock mesh cover',flush=True)
     front=replace_grille(parts,modular)

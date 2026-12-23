@@ -163,7 +163,7 @@ def apply(parts):
             nut_name=f'Custom_support_PEM_M3_{i}_{sx:.3f}'
             add(parts,nut_name,clinch_shape((sx,193.5,334+shift),(0,1,0),'M3'),'crossbar',catalog='95185A530',thread_host='Removable_chassis_crossbar')
     add(parts,'Removable_chassis_crossbar',beam,'crossbar','fabricated',color='#879baa',thickness_mm=1.5,
-        notes='431 x 30 x 20 inverted U; 1.5 steel, two R1.5 bends. Four diameter 4.5 top holes; remove four M4 x 8 screws and lift. Twenty diameter 4.22 rear holes carry M3 press nuts for custom printed supports. Ten pairs: 12 mm within each pair, 40.64 mm pair pitch. No captive nut access is needed for service.')
+        notes='431 x 30 x 20 inverted U; 1.5 steel, two R1.5 bends. Four diameter 4.5 top holes; remove four M4 x 8 screws and lift. Sixteen diameter 4.22 rear holes carry M3 press nuts for custom printed supports. Eight pairs: 12 mm within each pair, 40.64 mm pair pitch. No captive nut access is needed for service.')
     return dict(cover_outer_radius_mm=12,cover_opening_radius_mm=8,stock_mesh_radius_mm=8,
                 top_z_mm=top,channel_mm=[431,30,20,1.5],span_x_mm=[4.5,435.5],span_y_mm=[165,195],
                 top_fixing_points=[[x,y,top] for x in (14,426) for y in (175.5,184.5)],
@@ -184,7 +184,7 @@ def custom_support_interface(parts, report):
         if p['name'].startswith('Custom_support_PEM_M3_'):
             p['group']='crossbar';p['optional']=False
     bar=next(p for p in parts if p['name']=='Removable_chassis_crossbar')
-    bar['notes']='431 x 30 x 20 inverted U; 1.5 steel, R1.5 bends. Four M4 x 8 top screws release the bar. Twenty M3 captive threads in ten pairs, 12 mm pair width and 40.64 mm pair pitch, accept printed cable guides or GPU supports. Printed supports and their screws are not supplied; select for the actual GPU.'
+    bar['notes']='431 x 30 x 20 inverted U; 1.5 steel, R1.5 bends. Four M4 x 8 top screws release the bar. Sixteen M3 captive threads in eight pairs, 12 mm pair width and 40.64 mm pair pitch, accept printed cable guides or GPU supports. Printed supports and their screws are not supplied; select for the actual GPU.'
     for key in ('optional_finger_centres_x_mm','finger_adjustment_mm','foam_stock','foam_pad_mm'):
         report.pop(key,None)
     report['custom_support_interface']=describe(parts)

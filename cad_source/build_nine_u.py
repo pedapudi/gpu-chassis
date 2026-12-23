@@ -5,17 +5,18 @@ from pathlib import Path
 import argparse,json,math,re,sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import cadquery as cq
-from mounting_hardware import box,cyl,union,cut,screw,fan_screw,nut,hex_prism,supports,slot,pem_632
+from mounting_hardware import box,cyl,union,cut,screw,fan_screw,nut,hex_prism,slot,pem_632
 import gpu_geometry
+from gpu_geometry import CARD_SEAT_ABOVE_PCB,BRACKET_SHELF_ABOVE_CARD_EDGE,SOCKET_HEIGHT,GPU_POSITIONS
 from sheetmetal import fold,transform_bends
 from threads import tap_captive_nuts,emboss_boss,form_thread
 import rear_closure as rc
 from front_hardware import add_ears,ear_holes,grille_holes
-from component_models import add_psu,psu_holes,psu_vent,backplane_outline,add_board_details,BOARD_X,BOARD_Y,BOARD_SLOT_X,BOARD_MOUNT_POINTS,board_hole_tools
+from component_models import add_psu,psu_holes,psu_vent,backplane_outline,add_board_details,BOARD_X,BOARD_Y,SOCKET_X,BOARD_SUPPORTS,board_hole_tools
 P=dict(width=440.,depth=485.,height=399.25,sheet=1.5,gpu_deck_z=170.,rear_bracket_plane=469.,
        motherboard_bottom=16.,motherboard_thickness=1.57,motherboard_x=20.2,standoff_body=8.,
        upper_fan_size=120,case_fan_depth=38.,aio_fan_depth=38.,aio_radiator_depth=28.,slot_pitch=20.32,upper_slot_count=21,lower_slot_count=8,
-       gpu_length=266.7,gpu_height=111.76,gpu_width=40.,socket_height=11.25,socket_seating_depth=4.4,
+       gpu_length=266.7,gpu_height=111.76,gpu_width=40.,socket_height=SOCKET_HEIGHT,card_seat_above_PCB=CARD_SEAT_ABOVE_PCB,
        power_plug_length=22.,power_straight_length=35.,power_bundle_diameter=12.,
        power_plug_height_from_card_datum=28.,retimer_length=160.,mcio_bundle_diameter=6.,
        fan_mount_slot_length=9.,fan_mount_slot_width=5.5,AIO_fan_mount_slot_width=4.8,vent_hole_diameter=9.,vent_pitch=10.,
@@ -101,10 +102,12 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
  body_holes += [side_holes(y,z) for y,z in ((90,180),(90,200),(220,75))]
  body_holes += ear_holes(F,(45,185,345))
  body,piece=form('U_shaped_body_1p5mm_two_longitudinal_bends',body,1.5,[('y',(0,0),(1,1)),('y',(W,0),(-1,1))],body_holes)
- # Four tapped bosses embossed 6 mm up from the floor carry the motherboard tray, whose top sits 6.5 mm below the board.
+ # Four tapped bosses embossed from the floor carry the motherboard tray. Its height puts the ends of the pressed
+ # 9.525 mm (3/8 in) standoffs, flush with the tray underside, at the board.
+ boss=16-9.525-1.5;mbz=1.5+boss
  tray_fix=[(118,80),(418,80),(118,402),(418,402)]
- for x,y in tray_fix:body=emboss_boss(body,x,y,0,1.5,6.0,'M3',base_radius=11.5)
- piece['shape']=cut(piece['shape'],[cyl(x,y,-1,1.25,4) for x,y in tray_fix]);piece['tapped']=[dict(thread='M3',centre=[x,y,6.0]) for x,y in tray_fix]+rc.pin_threads(W,lid_studs)
+ for x,y in tray_fix:body=emboss_boss(body,x,y,0,1.5,boss,'M3',base_radius=11.5)
+ piece['shape']=cut(piece['shape'],[cyl(x,y,-1,1.25,4) for x,y in tray_fix]);piece['tapped']=[dict(thread='M3',centre=[x,y,boss]) for x,y in tray_fix]+rc.pin_threads(W,lid_studs)
  add('U_shaped_body_1p5mm_two_longitudinal_bends',body,'shell',pieces=[piece])
  # Front carrier cutouts; the face and its two side angles are separate pieces below.
  fc=[]
@@ -133,7 +136,7 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
     add(f'{side}_panel_captive_nut_{y:g}_{z}',nut((nx,y,z),ax,'M3'),'fasteners',gold)
  # Upper rear side fixings belong to the removable cassette and are removed before lifting.
  for z in (205,290):
-  for side,x,ax,nx in [('left',0,(1,0,0),3),('right',440,(-1,0,0),437)]:
+  for side,x,ax,nx in [('left',0,(1,0,0),3.5),('right',440,(-1,0,0),436.8)]:
    fast(f'{side}_cassette_rear_M3x8_{z}',(x,424,z),ax,'M3',8,'rear_release')
    add(f'{side}_cassette_rear_captive_nut_{z}',nut((nx,424,z),ax,'M3'),'cassette',gold,moving=True)
  # The upper rear cover is removed after the lid; side screws through the walls thread into its returns.
@@ -182,23 +185,23 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
  # The PSU reference includes the actual envelope and photo-derived interfaces.
  cradle_y=add_psu(add,R)
  for y in cradle_y:
-  fast(f'PSU_cradle_M3x6_side_screw_{y}',(0,y,16.5),(1,0,0),'M3',6)
+  fast(f'PSU_cradle_M3x5_side_screw_{y}',(0,y,16.5),(1,0,0),'M3',5)
   add(f'PSU_cradle_M3_nut_{y}',nut((3,y,16.5),(1,0,0),'M3'),'fasteners',gold)
  # Board and slots share a seating datum. Aperture dimensions follow ATX/CEM.
- board_top=17.57;host_w=board_top+11.25-4.4;host_bearing=host_w+104.86
+ board_top=17.57;host_w=board_top+CARD_SEAT_ABOVE_PCB;host_bearing=host_w+BRACKET_SHELF_ABOVE_CARD_EDGE
  board_datum_y=R-59.05+46.94;board_rear=board_datum_y+10.16;board_front=board_rear-330.2
  host_axes=[115+162.26+20.32*i for i in range(7)];host_centres=[115+162.26+20.32*i+7.155 for i in range(8)]
  io_x=115+288.29-5.196*25.4-6.25*25.4;io_z=16-.088*25.4
  lower=union([box(1.5,R,1.5,437,1.2,167),box(1.5,R+1.2,1.5,1.5,14.8,167),box(437,R+1.2,1.5,1.5,14.8,167)])
  atx=psu_holes()
  opening=cut(box(8,R-1,12,82,4,146),[box(x-6,R-2,z-6,12,6,12) for x,z in atx])
- lc=[opening,box(110,R-1,11,164,4,50)]+[cyl(x,R-1,z,1.95,4,(0,1,0)) for x,z in atx]
+ lc=[opening,box(io_x,R-1,io_z,158.75,4,44.45)]+[cyl(x,R-1,z,1.95,4,(0,1,0)) for x,z in atx]
  lc += [box(x-7.5,R-1,host_w-.67,15,4,103) for x in host_centres]
- lc += [box(272,R-1,host_bearing,164.5,4,7)]
+ # The window opens into the cable entry: a seated card must rise 7.85 mm to leave its socket.
+ lc += [box(272,R-1,host_bearing,164.5,4,140.01-host_bearing)]
  lc += [box(279,R-1,140,139,5,25)]
  lc += [cyl(x,R-1,152.5,1.7,5,(0,1,0)) for x in (275,422)]
  lc += [side_holes(424,z) for z in (22,148)]
- lc += [cyl(x,R-2,z,1.7,6,(0,1,0)) for x in (122,260) for z in (7.5,64.5)]
  for x in (149,231):
   lc += [cyl(x,R-1,110,38,5,(0,1,0))]+[fan_slot(x+dx,R-1,110+dz,5,width=5.5) for dx in (-35.75,35.75) for dz in (-35.75,35.75)]
   fan(f'Lower_rear_80mm_exhaust_{x}',x,R-25,110,80,25,'exhaust')
@@ -211,16 +214,11 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
  lower_pieces=[form('Lower_rear_1p2mm_web',box(1.5,R,1.5,437,1.2,167),1.2,[],lc+corner_clear)[1]]
  lower_pieces+=[form(f'Lower_rear_{side}_1p5mm_return_strip',box(x,R+1.2,3,1.5,14.8,165.5),1.5,[],lc)[1] for side,x in (('left',1.5),('right',437))]
  lower=add('Lower_rear_1p2mm_IO_eight_slots_exhaust_side_returns',union([p['shape'] for p in lower_pieces]),'shell',pieces=lower_pieces);profile('lower_rear_face_no_returns',lower,'y',R)
- io_carrier=cut(box(108,R-1.2,4,165.86,1.2,64),[box(io_x,R-2,io_z,158.75,4,44.45)]+[cyl(x,R-2,z,1.7,6,(0,1,0)) for x in (122,260) for z in (7.5,64.5)])
- add('Flat_1p2mm_IO_carrier_with_clear_shield_lands',io_carrier,'shell');profile('IO_shield_carrier',io_carrier,'y',R-1.2)
- for x in (122,260):
-  for z in (7.5,64.5):
-   fast(f'IO_carrier_M3x6_{x}_{z}',(x,R+1.2,z),(0,-1,0),'M3',6)
-   add(f'IO_carrier_nut_{x}_{z}',nut((x,R-1.2,z),(0,-1,0),'M3'),'fasteners',gold)
+ # The rear web's inner face lies 12.11 mm behind the board's hole datum; ATX allows 12.27 +/-0.25.
  add('WRX90_integrated_IO_shield_fit_envelope',box(io_x+.5,R-.8,io_z+.5,157.75,.8,43.45),'io_shield',dark,'reference',False)
- frame=cut(box(272,R+1.2,137,153,1.5,31),[box(279,R,140,139,5,25)]+[cyl(x,R,152.5,1.7,5,(0,1,0)) for x in (275,422)])
- add('External_MCIO_removable_frame_139x25_clear_aperture',frame,'external_entry',dark)
- for z in (140,153.5):add(f'External_MCIO_split_brush_{z}',box(279,R+1.4,z,139,1,11.5),'brush',dark,'reference')
+ frame=cut(box(272,R+1.2,139,153,1.5,29),[box(279,R,142,139,5,23)]+[cyl(x,R,152.5,1.7,5,(0,1,0)) for x in (275,422)])
+ add('External_MCIO_removable_frame_139x23_clear_aperture',frame,'external_entry',dark)
+ for z,h in ((142,11.5),(153.5,11.5)):add(f'External_MCIO_split_brush_{z}',box(279,R+1.4,z,139,1,h),'brush',dark,'reference')
  for x in (275,422):
   fast(f'External_entry_M3x6_{x}',(x,R+2.7,152.5),(0,-1,0),'M3',6)
   add(f'External_entry_nut_{x}',nut((x,R,152.5),(0,-1,0),'M3'),'fasteners',gold)
@@ -247,10 +245,6 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
  tray=union([box(4.5,126,170,431,R-126,1.5),box(4.5,145,171.5,1.5,260,10.5),box(434,145,171.5,1.5,260,10.5)])
  # Partial-length side flanges need bend reliefs where the floor edge continues.
  tray,piece=form('GPU_tray_two_side_bends',tray,1.5,[('y',(4.5,170),(1,1),dict(span=(145,405),relief=True)),('y',(435.5,170),(-1,1),dict(span=(145,405),relief=True))],[cyl(x,y,169,2.25,4) for x,y in hold])
- # Four M4-tapped bosses, 4.5 mm high, carry the ends of the backplane rails.
- for x in (20,420):
-  for y in (155,405):tray=emboss_boss(tray,x,y,170,1.5,4.5,'M4')
- piece['shape']=cut(piece['shape'],[cyl(x,y,169,1.65,4) for x in (20,420) for y in (155,405)]);piece['tapped']=[dict(thread='M4',centre=[x,y,174.5]) for x in (20,420) for y in (155,405)]
  add('GPU_tray_two_side_bends',tray,'cassette',moving=True,pieces=[piece]);profile('GPU_tray_floor_no_returns',tray,'z',170)
  for y in (146,399):
   # A 14 mm crown leaves an 8 mm flat between the two bends for standard press-brake tooling.
@@ -268,21 +262,15 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
   for z in (180,200):
    fast(f'{side}_restraint_M3x8_{z}',(sx,90,z),ax,'M3',8)
    add(f'{side}_restraint_nut_{z}',nut((nx,90,z),ax,'M3'),'fasteners',gold)
- # Adjustable backplane supports: rows slide in Y and standoff studs slide in X.
- points=BOARD_MOUNT_POINTS
- def mount_add(name,s,group,color,role='fabricated',visible=True,pieces=None):
-  lift=lambda shape:shape.translate((0,0,170))
-  return add(name,lift(s),group,color,role,visible,True,[dict(p,shape=lift(p['shape']),bends=transform_bends(p['bends'],lift)) for p in pieces] if pieces else None)
- supports(mount_add,[171.8,265.3,381.0],points,18,female=True)
- for a in parts:
-  if a['name'].startswith('Rail_M4x6_screw_'):a['thread_host']='GPU_tray_two_side_bends'
- bz=188.;bt=2.5;gw=bz+bt+11.25-4.4;gb=gw+104.86
- gpu_axes=[BOARD_X+x for x in BOARD_SLOT_X[1:-1]]
+ gw=197.35;gb=gw+BRACKET_SHELF_ABOVE_CARD_EDGE
+ # The rear panel fixes the card height; the board sits one seat height below the card edge.
+ bt=2.5;pcb_top=gw-CARD_SEAT_ABOVE_PCB;bz=pcb_top-bt
+ double_axes=SOCKET_X[1:-1];gpu_axes=[double_axes[i] for i in GPU_POSITIONS]
  # Twenty-one positions span all twelve sockets: slots[0] serves the leading single-width socket,
- # the ten GPUs use slots[1:], and slots[-1] also aligns with the trailing single-width socket.
- aux_axis=BOARD_X+BOARD_SLOT_X[0]
+ # the ten double-width positions use slots[1:], and slots[-1] also aligns with the trailing single-width socket.
+ aux_axis=SOCKET_X[0]
  slots=[aux_axis+7.155+i*20.32 for i in range(P['upper_slot_count'])]
- assert all(abs(slots[2*i+1]-x-7.155)<1e-9 for i,x in enumerate(gpu_axes))
+ assert all(abs(slots[2*i+1]-x-7.155)<1e-9 for i,x in enumerate(double_axes))
  outline=backplane_outline()
  pcb=cq.Workplane('XY').polyline(outline).close().extrude(bt).translate((0,0,bz)).val()
  pcb=cut(pcb,board_hole_tools(bz-1,bt+2))
@@ -290,12 +278,9 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
  photo_extra=add_board_details(add,bz+bt)
  for name,x,y,w,d in [('Seven_slot_431p8x189',4.1,216,431.8,189),('Twelve_slot_429x225',BOARD_X,BOARD_Y,429,225)]:
   add(name+'_alternative_fit_envelope',box(x,y,bz,w,d,2.5),'board_alternatives',green,'reference',False,True)
- for i,(x,y) in enumerate(points):
-  add(f'Backplane_M3_washer_{i}',cyl(x,y,190.5,3.5,.5).cut(cyl(x,y,190,1.6,2)),'fasteners',moving=True)
-  fast(f'Backplane_M3x6_{i}',(x,y,191),(0,0,-1),'M3',6,moving=True)
  def socket(name,x,z,group,moving=False):
-  sy=R-59.05-74.5;w=z+11.25-4.4
-  s=box(x-3.75,sy,z,7.5,89,11.25).cut(box(x-.8,sy+2,w,1.6,85,5))
+  sy=R-59.05-74.5;w=z+CARD_SEAT_ABOVE_PCB
+  s=box(x-3.75,sy,z,7.5,89,11.25).cut(box(x-.8,sy+2,w,1.6,85,SOCKET_HEIGHT))
   s=s.fuse(box(x-.8,R-59.05-.75,w,1.6,1.5,4.4))
   add(name,s,group,dark,'reference',moving=moving)
  def bracket(name,cx,w,group,moving=False,blank=False,tapped=False):
@@ -314,29 +299,35 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
   add(name+'_retention_flange',shelf,group,moving=moving)
   if name!='Upper_bank':profile(name+'_retention_flange',shelf,'z',bearing-1.5)
   toe_x=max(x0,274.5) if group=='shell' else x0
-  # The GPU comb is 12 mm deep for weld access and stiffness; the motherboard comb stays 4 mm to clear the board posts.
-  depth=12 if group=='cassette' else 4
-  toe=cut(box(toe_x,R-depth,tip+1,x0+ww-toe_x,depth,1.5),[box(x-5.395,R-1.3,tip,10.79,1.3,4) for x in centres])
+  # The GPU comb is 12 mm deep for weld access and stiffness; the motherboard comb stays 4.8 mm to clear the board posts.
+  depth=12 if group=='cassette' else 4.8
+  toe=cut(box(toe_x,R-depth,tip+1,x0+ww-toe_x,depth,1.5),[box(x-6.5,R-2.2,tip,13,2.2,4) for x in centres])
   add(name+'_toe_receiver',toe,group,moving=moving)
  retention('Upper_bank',slots,gw,'cassette',True);retention('Lower_bank',host_centres,host_w,'shell')
  # Rear bank ends at the bracket shelf. The removable lid closes the space above it.
- rear=union([box(1.8,R,171.5,436.4,1.2,gb-171.5),box(1.8,R+1.2,171.5,1.2,12.8,gb-171.5),box(437,R+1.2,171.5,1.2,12.8,gb-171.5),box(1.8,R,171.5,436.4,1.2,3)])
+ # The panel clears one wall by 0.8 and the other by 0.5, where the end aperture sits beside the bend.
+ rear=union([box(2.3,R,171.5,435.7,1.2,gb-171.5),box(2.3,R+1.2,171.5,1.2,12.8,gb-171.5),box(436.8,R+1.2,171.5,1.2,12.8,gb-171.5),box(2.3,R,171.5,435.7,1.2,3)])
  # Apertures stop two thicknesses below the shelf bend tangent so forming does not distort them.
  rear=cut(rear,[box(x-7.5,R-1,gw-.67,15,4,100.5) for x in slots]+[side_holes(424,z) for z in (205,290)])
  rear=add('Full_width_twenty_one_slot_rear_with_side_returns',rear,'cassette',moving=True);profile('upper_rear_face_no_returns',rear,'y',R)
- for i,x in enumerate((BOARD_X+BOARD_SLOT_X[0],BOARD_X+BOARD_SLOT_X[-1]),1):
-  socket(f'Backplane_auxiliary_single_width_socket_{i}',x,190.5,'backplane',True)
+ for i,x in enumerate((SOCKET_X[0],SOCKET_X[-1]),1):
+  socket(f'Backplane_auxiliary_single_width_socket_{i}',x,pcb_top,'backplane',True)
  # CEM single-width envelope: 2.67 secondary-side and 14.47 primary-side component height.
  aux_body=box(aux_axis-3.455,R-1.9-266.7,gw+8.89,18.71,266.7,111.76-8.89)
  aux_edge=box(aux_axis-.785,R-59.05-71.5,gw,1.57,83,8.89).cut(box(aux_axis-1,R-59.05-.85,gw-1,2,1.7,8.8))
  add('Auxiliary_socket_1_single_width_card_envelope',union([aux_body,aux_edge]),'aux_card',green,'reference',moving=True)
  bracket('Auxiliary_socket_1_bracket',slots[0],gw,'brackets',True,tapped=True)
+ # Sockets beside the GPUs take network cards or stay empty; their rear slots need covers to keep exhaust out.
+ for i,x in enumerate(double_axes):
+  if i not in GPU_POSITIONS:
+   socket(f'Backplane_spare_double_width_socket_{i+1}',x,pcb_top,'backplane',True)
+   for j in (1,2):bracket(f'Auxiliary_slot_cover_{2*i+j}',slots[2*i+j],gw,'brackets',True,blank=True,tapped=True)
  for i,x in enumerate(gpu_axes):
-  socket(f'GPU_socket_{i+1}',x,190.5,'backplane',True)
+  socket(f'GPU_socket_{i+1}',x,pcb_top,'backplane',True)
   body=box(x-3.455,R-1.9-266.7,gw+8.89,40,266.7,111.76-8.89)
   edge=box(x-.785,R-59.05-71.5,gw,1.57,83,8.89).cut(box(x-1,R-59.05-.85,gw-1,2,1.7,8.8))
   add(f'GPU_{i+1}_Max_Q_envelope',union([body,edge]),'gpus',blue,'reference',moving=True)
-  for j in (0,1):bracket(f'GPU_{i+1}_bracket_{j+1}',slots[2*i+1+j],gw,'brackets',True,tapped=True)
+  for j in (0,1):bracket(f'GPU_{i+1}_bracket_{j+1}',slots[2*GPU_POSITIONS[i]+1+j],gw,'brackets',True,tapped=True)
  # Handles are forward of all GPU bodies; they do not cover the backplane latches.
  for x in (45,360):
   h=union([box(x,129,171.5,28,12,1.5),box(x,139.5,173,28,1.5,32)])
@@ -345,21 +336,21 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
  # Ten nominal SSI EEB positions matched to the ten holes in the ASUS manual.
  local=[('F',6.35,33.02),('M',6.35,237.49),('Z',6.35,322.58),('C',163.83,10.16),('H',163.83,165.10),('Y',163.83,322.58),('A',288.29,10.16),('G',288.29,165.10),('K',288.29,237.49),('X',293.37,322.58)]
  mh=[(n,115+x,board_rear-d) for n,x,d in local]
- mbtray=cut(box(112,74,7.5,314,336.5,2),[cyl(x,y,6,1.7,5) for _,x,y in mh]+[cyl(x,y,6,1.7,5) for x,y in tray_fix])
+ mbtray=cut(box(112,74,mbz,314,336.6,2),[cyl(x,y,mbz-1.5,1.7,5) for _,x,y in mh]+[cyl(x,y,mbz-1.5,1.7,5) for x,y in tray_fix])
  # ATX-height M3 standoffs screw into extruded M3 threads in the tray; the blank carries tap-drill holes.
  flat_tray=mbtray
  for _,x,y in mh:
-  mbtray=form_thread(mbtray,cq.Vector(x,y,7.5),2,-1,2,'M3')[0];flat_tray=form_thread(flat_tray,cq.Vector(x,y,7.5),2,-1,2,'M3',collar=False)[0]
- add('WRX90_board_specific_replaceable_tray',mbtray,'motherboard_mounts',pieces=[dict(name='WRX90_board_specific_replaceable_tray',shape=flat_tray,t=2,bends=[],tapped=[dict(thread='M3',centre=[x,y,7.5]) for _,x,y in mh])]);profile('motherboard_tray',mbtray,'z',7.5)
+  mbtray=form_thread(mbtray,cq.Vector(x,y,mbz),2,-1,2,'M3')[0];flat_tray=form_thread(flat_tray,cq.Vector(x,y,mbz),2,-1,2,'M3',collar=False)[0]
+ add('WRX90_board_specific_replaceable_tray',mbtray,'motherboard_mounts',pieces=[dict(name='WRX90_board_specific_replaceable_tray',shape=flat_tray,t=2,bends=[],tapped=[dict(thread='M3',centre=[x,y,mbz]) for _,x,y in mh])]);profile('motherboard_tray',mbtray,'z',mbz)
  for x,y in tray_fix:
-  fast(f'Motherboard_tray_M3x6_{x}_{y}',(x,y,9.5),(0,0,-1),'M3',6,'motherboard_mounts')
+  fast(f'Motherboard_tray_M3x6_{x}_{y}',(x,y,mbz+2),(0,0,-1),'M3',6,'motherboard_mounts')
   parts[-1]['thread_host']='U_shaped_body_1p5mm_two_longitudinal_bends'
  # ATX mounting holes are 0.156 in (3.96 mm) in diameter.
  board=cut(box(115,board_front,16,304.8,330.2,1.57),[cyl(x,y,15,1.98,4) for _,x,y in mh])
  add('WRX90E_SAGE_SE_EEB_reference',board,'motherboard',green,'reference')
  for n,x,y in mh:
-  # ATX-height brass standoff: M3 male x M3 female, 5 mm hex, 6.5 mm body, 6 mm stud into the tray thread.
-  post=union([hex_prism(x,y,9.5,5,6.5).cut(cyl(x,y,11,1.5,6)),cyl(x,y,3.5,1.5,6)])
+  # Placeholder post; the manufacturing revision presses #6-32 standoffs into the tray instead.
+  post=union([hex_prism(x,y,mbz+2,5,14-mbz).cut(cyl(x,y,11,1.5,6)),cyl(x,y,3.5,1.5,mbz-1.5)])
   add(f'Motherboard_M3_ATX_male_female_standoff_{n}',post,'motherboard_mounts',gold)
   parts[-1]['thread_host']='WRX90_board_specific_replaceable_tray'
   fast(f'Motherboard_M3x5_{n}',(x,y,17.57),(0,0,-1),'M3',5,'motherboard_mounts')
@@ -407,21 +398,21 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
   paths.append(dict(name=f'GPU {i+1} paired power leads',points=points,radius=6))
   add(f'GPU_{i+1}_power_no_bend_zone',box(px-11,end,pz-8,22,35,16),'clearance',orange,'clearance',False)
  # The backplane has a separate auxiliary-power service route below the GPU bodies.
- bp_power=[(80,220,95),(112,140,108),(78,105,160),(88,105,180),(88,105,194.5),(73,190,195.5)]
+ bp_power=[(80,220,95),(112,140,108),(78,105,160),(88,105,180),(88,105,pcb_top+7),(86.8,190,pcb_top+7)]
  add('Backplane_auxiliary_power_route_provisional',tube(bp_power,4),'power',orange,'reference')
  paths.append(dict(name='Backplane auxiliary power',points=bp_power,radius=4))
  # Eight edge-bank MCIO ports span both switches. Four paired retimer routes
  # illustrate connector access; port assignments are not an electrical design.
- mcio_front_x=[100.,130.,160.,190.,244.,274.,304.,329.]
+ mcio_front_x=[W-x for x in (190.,160.,130.,100.,333.,303.,273.,243.)]
  mcio_shapes=[]
  for i,dest in enumerate(mcio_front_x):
   host=i//2;x=host_axes[host];port_z=(104,123)[i%2]
-  rise_x=dest;rise_y=97. if i==7 else (117. if i>=4 else 112.)
-  points=[(x,243.9,port_z),(x,200,70+i%2*9),(x,30,70+i%2*9),(rise_x,30,70+i%2*9),(rise_x,rise_y,70+i%2*9),(rise_x,rise_y,197.5),(dest,122,197.5),(dest,140.5,197.5)]
+  rise_x=dest;rise_y=92. if i==3 else (117. if i>=4 else 112.)
+  points=[(x,243.9,port_z),(x,200,70+i%2*9),(x,30,70+i%2*9),(rise_x,30,70+i%2*9),(rise_x,rise_y,70+i%2*9),(rise_x,rise_y,pcb_top+7),(dest,122,pcb_top+7),(dest,140.5,pcb_top+7)]
   sh=tube(points,3);mcio_shapes.append(sh)
   add(f'Internal_MCIO_retimer_{host+1}_port_{i%2+1}_route',sh,'mcio',teal,'reference')
-  add(f'Backplane_MCIO_edge_bank_port_{i+1}',box(dest-12,BOARD_Y,190.5,24,10,8),'backplane',dark,'reference',moving=True)
-  add(f'Backplane_MCIO_mated_plug_{i+1}_provisional',box(dest-12,BOARD_Y-25,190.5,24,25,14),'mcio',teal,'reference')
+  add(f'Backplane_MCIO_edge_bank_port_{i+1}',box(dest-12,BOARD_Y,pcb_top,24,10,8),'backplane',dark,'reference',moving=True)
+  add(f'Backplane_MCIO_mated_plug_{i+1}_provisional',box(dest-12,BOARD_Y-25,pcb_top,24,25,10),'mcio',teal,'reference')
   paths.append(dict(name=f'Retimer {host+1} port {i%2+1} MCIO',points=points,radius=3))
  # The external option enters the same long-edge connector bank after passing the side corridor.
  ext=[(350,D+40,152.5),(350,R-18,152.5),(431,365,150),(431,200,70),(329,150,70),(329,97,70),(329,97,197.5),(329,140.5,197.5)]
@@ -441,8 +432,8 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
  for a in parts:
   if 'cassette_rear_captive_nut' in a['name']:
    assert a['shape'].distance(rear_shape)<1e-5 and overlap(a['shape'],rear_shape)<1e-5,a['name']
- # Captive nuts become extruded tapped threads in the sheet that held them; sliding crossbar nuts stay.
- tapped_threads=tap_captive_nuts(parts,lambda p:'nut' in p['name'] and 'DIN562' not in p['name'] and '_guide_strip_' not in p['name'])
+ # Captive nuts become extruded tapped threads in the sheet that held them.
+ tapped_threads=tap_captive_nuts(parts,lambda p:'nut' in p['name'])
  (out/'tapped_threads.json').write_text(json.dumps(tapped_threads,indent=2))
  lid_shape=next(a['shape'] for a in parts if a['group']=='lid')
  lid_hits=[a['name'] for a in parts if a['group']=='fasteners' and overlap(lid_shape,a['shape'])>1e-4]
@@ -456,8 +447,6 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
  for i,a in enumerate(bp):
   for b in bp[i+1:]:
    if overlap(a['shape'],b['shape'])>1e-4:bp_hits.append([a['name'],b['name']])
-  for b in parts:
-   if b['name'].startswith(('Backplane_M3_washer_','Backplane_M3x6_')) and overlap(a['shape'],b['shape'])>1e-4:bp_hits.append([a['name'],b['name']])
  assert not bp_hits,('Backplane component conflicts',bp_hits)
  # Remove the lid, rear cover and cables before lifting the cartridge.
 
@@ -482,12 +471,12 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
     if b['group'] in ('shell','cassette','strain_relief','guides','partition') and overlap(s,b['shape'])>1e-4:hits.append([a['name'],b['name']])
   card_motion.append(dict(lift_mm=dz,intersections=hits))
  retimer_motion=[]
- for dy,dz in ((0,5),(-12,5),(-12,30),(-12,160)):
+ for dy,dz in ((0,4),(0,8.5),(-6,8.5),(-12,8.5),(-12,30),(-12,160)):
   hits=[]
   for a in parts:
    if a['group']!='retimers':continue
    for b in fixed:
-    if b['role']=='fabricated' and b['group'] in ('shell','guides','strain_relief','rear_vent') and overlap(a['shape'].translate((0,dy,dz)),b['shape'])>1e-4:hits.append([a['name'],b['name']])
+    if b['role']=='fabricated' and b['group'] in ('shell','guides','strain_relief','rear_vent','external_entry') and overlap(a['shape'].translate((0,dy,dz)),b['shape'])>1e-4:hits.append([a['name'],b['name']])
   retimer_motion.append(dict(forward_mm=-dy,lift_mm=dz,intersections=hits))
  component_route_hits=[]
  for i,a in enumerate(mcio_shapes,1):
@@ -511,7 +500,7 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
    plastic_joint|=a.get('thread_host')==b['name'] or b.get('thread_host')==a['name']
    if not plastic_joint and overlap(a['shape'],b['shape'])>1e-4:intake_hits.append([a['name'],b['name']])
  assert not intake_hits,('Intake component interference',intake_hits)
- checks=dict(PSU_model='ASUS-PRO-WS-3000P',PSU_size_depth_width_height_mm=[175,150,86],PSU_rear_mount_holes_construction_xz_mm=atx,PSU_handedness='Rear-view counterclockwise quarter-turn of the standard ATX pattern',backplane_socket_count=12,backplane_GPU_socket_pitch_mm=40.64,backplane_auxiliary_end_slot_gap_mm=20.32,backplane_PCB_origin_construction_xy_mm=[BOARD_X,BOARD_Y],backplane_dimensions_mm=[429,225,2.5],backplane_mounting_holes_photo_estimates=True,motherboard_standoff_type="ATX-height M3 male x M3 female brass standoff, 6.5 mm body, 5 mm hex, 6 mm stud",motherboard_stud_thread_engagement_mm=3.5,motherboard_upper_screw_engagement_mm=3.43,motherboard_stud_tip_to_floor_mm=2.0,backplane_supported_holes_construction_xy_mm=BOARD_MOUNT_POINTS,cartridge_removal_requires=['lid (two rear retention screws, then a 10 mm rearward slide)','upper rear vent and its fasteners','tray hold-down screws','disconnected harnesses'],enclosure_mm=[482.6,P['depth'],H],body_width_mm=W,rack_units=9,upper_rear_positions=P['upper_slot_count'],dual_slot_GPU_envelopes=10,single_width_auxiliary_card_envelopes=1,backplane_trailing_auxiliary_socket='Shares the last rear position with the tenth GPU second bracket; usable only without that GPU',lower_rear_positions=8,
+ checks=dict(PSU_model='ASUS-PRO-WS-3000P',PSU_size_depth_width_height_mm=[175,150,86],PSU_rear_mount_holes_construction_xz_mm=atx,PSU_handedness='Rear-view counterclockwise quarter-turn of the standard ATX pattern',backplane_socket_count=12,backplane_GPU_socket_pitch_mm=40.64,backplane_auxiliary_end_slot_gap_mm=20.32,backplane_PCB_origin_construction_xy_mm=[BOARD_X,BOARD_Y],backplane_dimensions_mm=[429,225,2.5],backplane_mounting_holes_photo_estimates=True,motherboard_standoff_type="ATX-height M3 male x M3 female brass standoff, 6.5 mm body, 5 mm hex, 6 mm stud",motherboard_stud_thread_engagement_mm=3.5,motherboard_upper_screw_engagement_mm=3.43,motherboard_stud_tip_to_floor_mm=2.0,backplane_supported_holes_assembly_xy_mm=BOARD_SUPPORTS,cartridge_removal_requires=['lid (two rear retention screws, then a 10 mm rearward slide)','upper rear vent and its fasteners','tray hold-down screws','disconnected harnesses'],enclosure_mm=[482.6,P['depth'],H],body_width_mm=W,rack_units=9,upper_rear_positions=P['upper_slot_count'],dual_slot_GPU_envelopes=len(gpu_axes),single_width_auxiliary_card_envelopes=1,backplane_trailing_auxiliary_socket='Shares the last rear position with the last double-width position, which holds no GPU',lower_rear_positions=8,
   lid_to_panel_fastener_intersections=lid_hits,lid_removal_intersections=lid_removal,intake_component_intersections=intake_hits,gpu_deck_z_mm=170,upper_fan_centres_z_mm=[210,330],upper_fan_count=6,upper_inlet_spacer_mm=0,grille_to_GPU_fan_face_mm=2,front_intake_aperture_mm=116,grille_perforation_diameter_mm=9,grille_perforation_pitch_mm=10,slot_pitch_mm=20.32,dual_slot_pitch_mm=40.64,upper_bracket_centres_x_mm=[W-x for x in slots],lower_card_planes_x_mm=[W-x for x in host_axes],
   upper_retention_screws_x_mm=[W-x+9.21 for x in slots],lower_retention_screws_x_mm=[W-x+9.21 for x in host_centres],
   lower_bracket_centres_x_mm=[W-x for x in host_centres],upper_card_planes_x_mm=[W-x for x in gpu_axes],
@@ -521,19 +510,19 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
   rear_upper_vent_bounds_xz_mm=[1.5,303.07,437,H-1.5-303.07],rear_upper_vent_hole_count=len(vh)-2,rear_cover_side_screw_count=4,rear_cover_screw_heights_mm=[313,381.45],
   motherboard_CPU_centre_x_mm=W-cpu_x,rear_view_order='PSU, CPU and I/O, PCIe bank (left to right)',
 
-  motherboard_standoff_mm=6.5,motherboard_tray_top_z_mm=9.5,motherboard_PCB_bottom_z_mm=16,motherboard_PCB_top_z_mm=17.57,
-  IO_aperture_mm=[158.75,44.45],IO_aperture_origin_xz_mm=[W-io_x-158.75,io_z],rear_IO_sheet_mm=1.2,IO_outer_face_to_board_datum_mm=R-board_datum_y,ATX_IO_depth_nominal_mm=12.2682,ATX_IO_depth_tolerance_mm=.254,
+  motherboard_standoff_mm=14-mbz,motherboard_tray_top_z_mm=mbz+2,motherboard_PCB_bottom_z_mm=16,motherboard_PCB_top_z_mm=17.57,
+  IO_aperture_mm=[158.75,44.45],IO_aperture_origin_xz_mm=[W-io_x-158.75,io_z],rear_IO_sheet_mm=1.2,IO_inner_face_to_board_datum_mm=R-board_datum_y,ATX_IO_depth_nominal_mm=12.2682,ATX_IO_depth_tolerance_mm=.254,
   lower_card_datum_W_mm=host_w,lower_bracket_bearing_z_mm=host_bearing,upper_card_datum_W_mm=gw,upper_bracket_bearing_z_mm=gb,
   upper_fan_hole_pitch_mm=105,lower_80mm_fan_hole_pitch_mm=71.5,AIO_fan_hole_pitch_mm=105,
   motherboard_nominal_holes=[dict(name=n,x=W-x,y=y-F) for n,x,y in mh],motherboard_front_y_mm=board_front-F,
   power_connector_location='GPU forward end',power_connector_envelope_mm=[20,22,12],power_straight_after_plug_mm=35,
-  MCIO_edge_bank_centres_x_mm=[W-x for x in mcio_front_x],MCIO_additional_photo_locations_xy_mm=[[W-x,y-F] for x,y in photo_extra],MCIO_to_component_intersections=component_route_hits,external_MCIO_clear_aperture_mm=[139,25],MCIO_test_plug_cross_section_mm=[35,14],
+  MCIO_edge_bank_centres_x_mm=[W-x for x in mcio_front_x],MCIO_additional_photo_locations_xy_mm=[[W-x,y-F] for x,y in photo_extra],MCIO_to_component_intersections=component_route_hits,external_MCIO_clear_aperture_mm=[139,23],MCIO_test_plug_cross_section_mm=[35,14],
   AIO_model="XE360-TR5",AIO_radiator_mm=[394,120,28],AIO_fan_depth_mm=38,AIO_stack_depth_mm=66,AIO_stack_rear_y_mm=69.5,AIO_to_motherboard_front_clearance_mm=board_front-F-69.5,upper_fan_depth_mm=38,hose_route_lengths_mm=lengths,hose_available_nominal_mm=460,hose_top_z_mm=max(h.BoundingBox().zmax for h in hose_shapes),
   cassette_motion=motion,individual_GPU_motion=card_motion,lower_retimer_motion=retimer_motion,routing_structure_intersections=hardware_hits,valid_shapes=len(parts),
   limits=['Reference board, retimer and GPU connector coordinates require supplier CAD.',
-  'I/O carrier depth is within the ATX nominal tolerance; integrated shield compression still requires the physical motherboard.',
+  'The I/O aperture depth is within the ATX tolerance; integrated shield compression still requires the physical motherboard.',
   'Hose routes are occupancy references; unused length, fittings and minimum bend radius require cooler CAD.',
-  'ASUS 3000P has four native GPU 16-pin cables and four 8-pin GPU cables; ten GPU routes are service envelopes, not a qualified wiring plan.',
+  'ASUS 3000P has four native GPU 16-pin cables and four 8-pin GPU cables; eight GPU routes are service envelopes, not a qualified wiring plan.',
   'Miwin photo reconstruction: standard socket pitch is assumed; undimensioned coordinates require supplier verification.',
   'Miwin lists four x16 slots per switch. Photo labels suggest the two end double-width positions and both single-width sockets connect to host or NIC connectors instead; confirm slot wiring with the supplier.',
   'Bends are formed with inside radius equal to sheet thickness and developed with K-factor 0.40; confirm both with the fabricator before cutting blanks.'])

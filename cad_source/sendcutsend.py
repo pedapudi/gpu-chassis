@@ -4,9 +4,10 @@
 `sendcutsend` fabricator profile and only for the modular variants. It
 rebuilds every custom module sheet part as one continuous formed sheet of an
 SCS gauge at the SCS inside bend radius, replaces every weld, formed thread
-and embossed feature with rivets, screws, SCS-installed nuts, SCS-tapped
-holes or tab-and-slot joints, and moves features out of the bend
-distortion zones. The original design is untouched; the default profile
+and embossed feature with rivets, screws, SCS-installed hardware or SCS-tapped
+holes, and moves features out of the bend distortion zones. Parts that
+used to span between the two walls are now either flat or fixed to one wall,
+so bend tolerances never have to be taken up with shims. The original design is untouched; the default profile
 never imports this module.
 
 Assembly coordinates are millimeters, as in the rest of the package: X across
@@ -31,48 +32,60 @@ T059, R059 = fab.SCS_GAUGES[1.5]['thickness'], fab.SCS_GAUGES[1.5]['radius']
 T074, R074 = fab.SCS_GAUGES[2.0]['thickness'], fab.SCS_GAUGES[2.0]['radius']
 WALL_TOP = 442.0          # U-channel base 440 >= 2 x 219.75 flange (SCS channel rule)
 LID_UNDERSIDE = H - T059
-# Flange-to-wall gaps close the worst-case stacks in scs-stackups.json without interference; screwed
-# joints take 0.5 mm shim washers where the measured gap exceeds 0.5 mm.
-INSERT_GAP = 1.45
+# The lid hangs between the walls with a gap that covers the worst-case stack in scs-stackups.json.
 LID_GAP = 1.45
-CARTRIDGE_RETURN_GAP = 1.9
 CARTRIDGE_REAR = 485.0    # rear limit of the cartridge side returns and shelf end flanges
 SHELF_REAR = 483.5        # shelf plate and rear leg, clear of the rear rivet tails
 FRAME_FRONT = 491.5
 FRAME_REAR = FRAME_FRONT + T074
 FRAME_BOTTOM, FRAME_TOP = 375.32, 440.   # 2.5 below the lid underside for the lid-height stack
-SIDE_JOINT_Z = (242., 296., 350., 404.)
-CARRIER_RETURN_TOP = 411.
-BEARING_SCREW_Z = 232.45
-BEARING_SCREW_Y = (195., 233.2, 343.2, 443.2)
+# Front plate: flat, 482.6 wide, so it is also the rack face. Two corner angles tie it to the walls.
+CORNER_SCREW_X = 10.3
+CORNER_SCREW_Z = (237., 250., 409.5)
+CORNER_WALL_Y = 13.5
+CORNER_WALL_Z = (242.5, 296.4, 350.1, 404.)
+BODY_FRONT = 3.0
+LID_FRONT = 4.0
+# Two identical side angles carry the cartridge; each is fixed to its own wall.
+ANGLE_Y = (179.2, 466.)
+ANGLE_WALL_Y = (195., 280.07, 365.13, 450.2)
+ANGLE_WALL_Z = 232.45
 RESTRAINT_NUT_Z = (253.5, 272.25)
 CROSSBAR_Y = (130.7, 165.7)
 CROSSBAR_TOP = 417.75
 CROSSBAR_LEG = 17.
 LEDGE_WALL_Z = (388., 400.)
 LEDGE_TOP_X = (12., 24.)
-CASSETTE_SCREW_Y = (478.4, 476.95)   # lower (panel return) and upper (shelf end flange)
-CASSETTE_SCREW_Z = (253., 362.25)
 LID_PIN_Y = (118.2, 170.)
 LID_PIN_Z = 434.
 LID_RETENTION_Z = 431.5
-REAR_RIVET_X = 10.0
-RETURN_WIDTH = 16.5
-REAR_RIVET_Z = (FRAME_BOTTOM + 12, FRAME_TOP - 12)
+# The rear frame carries two rearward flanges, tapped for screws through the walls.
+FRAME_RETURN = 14.
+FRAME_TAP_Y = 9.2
+REAR_JOINT_Z = (387.5, 428.)
 MCIO_CAP_SCREW_Z = 429.5
 ENTRY_TOP = 439.
 LID_TABS = ((15., 35.), (W - 35., W - 15.))
 MCIO_NOTCH = 407.5
-SILL_RIVET_Y = 460.5
+SILL_RIVET_Y = 459.25
 SILL_RIVET_X = (40., 130., 220., 310., 400.)
-STIFFENER_RIVET_X = (40., 130., 220., 310., 400.)
+# Panel-to-sill screws: the outer pair sits beside the panel returns, where the panel is stiffest.
+SILL_SCREW_X = (22., 153., 287., 418.)
+SILL_SCREW_Z = 234.
+# Panel-to-tray screws sit on the teeth between bracket notches; indices count teeth from the left.
+TRAY_SCREW_TEETH = (0, 5, 10, 15, 19)
+TRAY_SCREW_Z = 251.1
+TOE_NOTCH = 13.2
 HANDHOLD_SCREW_Y = 191.5
 HOLD_DOWN_Y = 189.5
-HOLD_DOWN_X = (1.5 + INSERT_GAP + 10.2, 90., 350., W - 1.5 - INSERT_GAP - 10.2)
-TOE_COMB_Y = 458.5
+HOLD_DOWN_X = (12.3, W - 12.3)
 SHELF_TOP = 374.46
 SHELF_SCREW_Y = 474.08
+SHELF_SCREW = (476.95, 362.25)     # Y, Z of the one shelf-to-panel screw
 ALUMINUM_RIVET = '97447A801'
+# The 9.5 mm head bridges the mesh openings, so mesh joints need no backing washer. Order by specification.
+LARGE_FLANGE_RIVET = 'LF-3.2'
+LARGE_FLANGE_TEXT = '3.2 mm (1/8 in) blind rivet, 9.5 mm large-flange head, 1.6-3.2 mm grip'
 
 
 def bx(x0, y0, z0, x1, y1, z1):
@@ -132,9 +145,16 @@ def nut_shape(point, axis, thread):
 
 def rivet_shape(head_point, axis, grip, catalog):
     """Blind rivet: factory head on `head_point`, shank along `axis` through the grip, formed-tail envelope beyond."""
-    tail = 3.  # formed-tail clearance envelope of the 97447A801 aluminum rivet
-    body = union([cyl(0, 0, -.8, 3.25, .8), cyl(0, 0, 0, 1.6, grip), cyl(0, 0, grip, 3.25, tail)])
+    head_r, head_h = (4.75, 1.1) if catalog == LARGE_FLANGE_RIVET else (3.25, .8)
+    body = union([cyl(0, 0, -head_h, head_r, head_h), cyl(0, 0, 0, 1.6, grip), cyl(0, 0, grip, 3.25, 3.)])
     return orient(body, head_point, axis)
+
+
+def standoff_shape(point, axis):
+    """SCS-installed M4 self-clinching standoff; `point` is the sheet face on the flange side, `axis` points into the sheet."""
+    s = fab.SCS_STANDOFF
+    body = union([cyl(0, 0, 0, s['od'] / 2, s['length']), cyl(0, 0, -s['flange'], s['flange_od'] / 2, s['flange'])])
+    return orient(body.cut(cyl(0, 0, -1, s['diameter'] / 2, s['length'] + 2)), point, axis)
 
 
 class Module:
@@ -180,59 +200,39 @@ class Module:
         return self.hardware(name, screw(point, axis, thread, length), group, moving, '#304553', thread_host=host)
 
     def rivet(self, name, head, axis, grip, catalog, group='hardware', moving=False):
-        lo, hi = {ALUMINUM_RIVET: (1.5, 3.5)}[catalog]
+        lo, hi, spec = {ALUMINUM_RIVET: (1.5, 3.5, '3.2 mm aluminum blind rivet, 1.5-3.5 mm grip'), LARGE_FLANGE_RIVET: (1.6, 3.2, LARGE_FLANGE_TEXT)}[catalog]
         assert lo - 1e-6 <= grip <= hi + 1e-6, (name, grip)
-        spec = {ALUMINUM_RIVET: '3.2 mm aluminum blind rivet, 1.5-3.5 mm grip'}[catalog]
-        return self.hardware(name, rivet_shape(head, axis, grip, catalog), group, moving, catalog=catalog, specification=spec, grip_mm=round(grip, 3))
+        return self.hardware(name, rivet_shape(head, axis, grip, catalog), group, moving, catalog='' if catalog == LARGE_FLANGE_RIVET else catalog, specification=spec, grip_mm=round(grip, 3))
 
 
 # ---------------------------------------------------------------- shell parts
 
 def u_body(m):
-    """Floor, walls and integral rear returns; all features rebuilt at SCS positions."""
+    """Floor and two walls: one channel with two bends. The rear returns belong to the rear frame."""
     t, r = T059, R059
-    floor = bx(0, 2, BOTTOM, W, 485, BOTTOM + t)
-    walls = [bx(0, 2, BOTTOM + t, t, 485, WALL_TOP), bx(W - t, 2, BOTTOM + t, W, 485, WALL_TOP)]
-    ext = [bx(0, 485, FRAME_BOTTOM, t, FRAME_FRONT, FRAME_TOP), bx(W - t, 485, FRAME_BOTTOM, W, FRAME_FRONT, FRAME_TOP)]
-    returns = [bx(0, FRAME_FRONT - t, FRAME_BOTTOM, RETURN_WIDTH, FRAME_FRONT, FRAME_TOP), bx(W - RETURN_WIDTH, FRAME_FRONT - t, FRAME_BOTTOM, W, FRAME_FRONT, FRAME_TOP)]
-    shape = form([floor] + walls + ext + returns,
-                 [('y', (0, BOTTOM), (1, 1), dict(span=(2, 485))), ('y', (W, BOTTOM), (-1, 1), dict(span=(2, 485))),
-                  ('z', (0, FRAME_FRONT), (1, -1), dict(span=(FRAME_BOTTOM, FRAME_TOP))),
-                  ('z', (W, FRAME_FRONT), (-1, -1), dict(span=(FRAME_BOTTOM, FRAME_TOP)))], t, r)
-    tools = []
-    passage = [cq.Workplane().add(box(x, 108.2, BOTTOM - 1, 195, 65, 5)).edges('|Z').fillet(6).val() for x in (15, 230)]
-    tools += passage
-    tools += [hx(x, y, BOTTOM, 3.4, 'z') for x in (12, 428) for y in (80, 242.5, 410)]
+    floor = bx(0, BODY_FRONT, BOTTOM, W, 485, BOTTOM + t)
+    walls = [bx(x, BODY_FRONT, BOTTOM + t, x + t, 485, WALL_TOP) for x in (0, W - t)]
+    ext = [bx(x, 484.99, FRAME_BOTTOM, x + t, FRAME_FRONT + FRAME_RETURN, FRAME_TOP) for x in (0, W - t)]
+    shape = form([floor] + walls + ext, [('y', (0, BOTTOM), (1, 1), dict(span=(BODY_FRONT, 485))), ('y', (W, BOTTOM), (-1, 1), dict(span=(BODY_FRONT, 485)))], t, r)
+    tools = [cq.Workplane().add(box(x, 108.2, BOTTOM - 1, 195, 65, 5)).edges('|Z').fillet(6).val() for x in (15, 230)]
+    tools += [hx(x, y, BOTTOM, 4.5, 'z') for x in (40, 400) for y in (80, 242.5, 410)]
     tools += [hx(x, SILL_RIVET_Y, BOTTOM, 3.3, 'z') for x in SILL_RIVET_X]
-    side = []
-    side += [(y, LID_PIN_Z, fab.SCS_TAP['hole']) for y in LID_PIN_Y]
-    side += [(12, z, 3.4) for z in SIDE_JOINT_Z]
+    side = [(y, LID_PIN_Z, fab.SCS_TAP['hole']) for y in LID_PIN_Y]
+    side += [(CORNER_WALL_Y, z, 3.4) for z in CORNER_WALL_Z]
     side += [(143.2, z, 3.4) for z in RESTRAINT_NUT_Z]
-    side += [(y, BEARING_SCREW_Z, 3.4) for y in BEARING_SCREW_Y]
-    side += [(CASSETTE_SCREW_Y[0], CASSETTE_SCREW_Z[0], 3.4)]
-    side += [(y, 233.5, 4.5) for y in (100, 240, 380)]
-    side += [(y, z, fab.SCS_NUTS['M4']['hole']) for y in (32, 55) for z in (252, 354)]
+    side += [(y, ANGLE_WALL_Z, 3.4) for y in ANGLE_WALL_Y]
+    # Diameter 4.5 absorbs the worst-case position error between the frame taps and the wall.
+    side += [(FRAME_FRONT + FRAME_TAP_Y, z, 4.5) for z in REAR_JOINT_Z]
     tools += [through_x(y, z, d) for y, z, d in side]
-    tools += [hx(0, CASSETTE_SCREW_Y[1], CASSETTE_SCREW_Z[1], 3.4, 'x'), hx(W, CASSETTE_SCREW_Y[0], CASSETTE_SCREW_Z[1], 3.4, 'x')]
     # Horizontal slots let each ledge slide +/-1 mm to meet the crossbar before its wall screws are tightened.
-    tools += [obround('x', (0, 148.2, z), 6.5, 4.5, 'y') for z in LEDGE_WALL_Z]
-    tools += [obround('x', (W, 148.2, z), 6.5, 4.5, 'y') for z in LEDGE_WALL_Z]
-    tools += [hx(x, FRAME_FRONT, z, fab.SCS_NUTS['M3']['hole'], 'y') for x in (REAR_RIVET_X, W - REAR_RIVET_X) for z in REAR_RIVET_Z]
+    tools += [obround('x', (x, 148.2, z), 6.5, 4.5, 'y') for z in LEDGE_WALL_Z for x in (0, W)]
     shape = cut_all(shape, tools)
-    notes = ('SCS .059 in CRS U-body; R1.6 inside bends. Walls 219.75 high to meet the SCS channel rule. Integral rear returns 16.5 wide '
-             'with SCS M3 nuts at X10 / X430 for the rear-frame screws. Lid guide holes are SCS-tapped M3 (draw 2.6). Eight M4 rack-ear nuts are '
-             'SCS-installed. Five diameter 3.3 floor holes take the rear-sill rivets.')
+    notes = ('SCS .059 in CRS channel with two R1.6 bends. Walls 219.75 high to meet the SCS channel rule. Lid guide holes are SCS-tapped M3 '
+             '(draw 2.6). Six diameter 4.5 floor holes mount the module to the RM53-502 lid; use the floor as the drilling template. '
+             'Five diameter 3.3 floor holes take the rear-sill rivets. No nuts are installed in this part.')
     p = m.sheet('Upper_module_U_body_with_cable_passages', shape, 'shell', 1.5, notes, old='Upper_module_U_body_with_cable_passages')
-    p['rear_return_points_xz'] = [(x, z) for x in (REAR_RIVET_X, W - REAR_RIVET_X) for z in REAR_RIVET_Z]
     p['scs_taps'] = [[x, y, LID_PIN_Z] for y in LID_PIN_Y for x in (0., W)]
     m.drop(lambda q: q['name'].startswith('PEM_M4_Upper_module_U_body'))
-    for i, (x, z) in enumerate(p['rear_return_points_xz'], 1):
-        m.nut(f'Rear_frame_SCS_nut_M3_{i}', (x, FRAME_FRONT - t, z), (0, 1, 0), 'M3', p['name'], 'rear_frame_mounts')
-    for side_name, ax in (('left', (1, 0, 0)), ('right', (-1, 0, 0))):
-        nx = t if side_name == 'left' else W - t
-        for y in (32, 55):
-            for z in (252, 354):
-                m.nut(f'SCS_M4_nut_U_body_rack_ear_{side_name}_{y}_{z}', (nx, y, z), tuple(-a for a in ax), 'M4', p['name'])
     return p
 
 
@@ -241,7 +241,7 @@ def lid(m):
     t, r = T059, R059
     x0, x1 = 1.5 + LID_GAP, W - 1.5 - LID_GAP
     rear = FRAME_REAR + T059  # rear-tab outer face; the tab's inner face bears on the frame
-    top = bx(x0, 2, H - t, x1, rear, H)
+    top = bx(x0, LID_FRONT, H - t, x1, rear, H)  # front edge clears the front plate even when the tabs seat first
     tabs = [bx(a, rear - t, H - 21, b, rear, H - t) for a, b in LID_TABS]
     sides = [bx(x0, 22, H - 18, x0 + t, 460, H - t), bx(x1 - t, 22, H - 18, x1, 460, H - t)]
     folds = [('x', (rear, H), (-1, -1), dict(span=s, relief=True)) for s in LID_TABS]
@@ -260,7 +260,7 @@ def lid(m):
     tools += [obround('y', (x, rear, 431.15), 10.7, 3.4, 'z') for x in (25, W - 25)]
     shape = cut_all(shape, tools)
     notes = ('SCS .059 in CRS lid; R1.6 bends. Integral side returns hang 1.45 inside the walls; L-slots take M3 x 8 guide screws at Y118.2 '
-             'and Y170. Slide rearward 10 mm, then lift. Rear tab slots 3.4 x 10.7 vertical (+3.3 / -4) take two M3 x 5 screws into SCS nuts on the rear frame.')
+             'and Y170. Slide rearward 10 mm, then lift. Rear tab slots 3.4 x 10.7 vertical (+3.3 / -4) take two M3 x 6 screws into SCS nuts on the rear frame.')
     m.sheet('Upper_module_lid_with_rear_tabs', shape, 'lid', 1.5, notes, old='Upper_module_lid_with_rear_tabs')
     m.drop(lambda q: q['name'].startswith(('Lid_pin_', 'Lid_rear_retention_')))
     for y in LID_PIN_Y:
@@ -268,190 +268,156 @@ def lid(m):
             m.screw(f'Lid_pin_{side}_M3x8_{y:g}', (x, y, LID_PIN_Z), ax, 'M3', 8, 'Upper_module_U_body_with_cable_passages', 'lid_guides')
     for x in (25, W - 25):
         m.nut(f'SCS_M3_nut_rear_frame_lid_retention_{x:g}', (x, FRAME_FRONT, LID_RETENTION_Z), (0, 1, 0), 'M3', 'Fixed_rear_mesh_frame')
-        m.screw(f'Lid_rear_retention_M3x5_{x:g}', (x, rear, LID_RETENTION_Z), (0, -1, 0), 'M3', 5, f'SCS_M3_nut_rear_frame_lid_retention_{x:g}', 'lid_screws')
+        m.screw(f'Lid_rear_retention_M3x6_{x:g}', (x, rear, LID_RETENTION_Z), (0, -1, 0), 'M3', 6, f'SCS_M3_nut_rear_frame_lid_retention_{x:g}', 'lid_screws')
     return rear
 
 
-def front_carrier(m, intake):
-    """Fan carrier: one formed sheet with integral side returns; the top corners stay full width for the cover nuts."""
-    from build_modular import INTAKES, GRILLE_FIX, fan_axes
-    t, r = T074, R074
-    old = 'Upper_module_front_carrier_' + intake
-    x0, x1 = 1.5 + INSERT_GAP, W - 1.5 - INSERT_GAP
-    zb, zr = BOTTOM + 3.5, CARRIER_RETURN_TOP
-    face = bx(x0, 0, BOTTOM, x1, t, H)
-    ears = [bx(0, 0, zr + t, x0, t, H), bx(x1, 0, zr + t, W, t, H)]
-    returns = [bx(x0, 0, zb, x0 + t, 20, zr), bx(x1 - t, 0, zb, x1, 20, zr)]
-    zone = r + t
-    shape = union([face] + ears + returns)
-    # The lower corners are notched to the bend zone; slots above the returns relieve the bends.
-    shape = cut_all(shape, [bx(x0 - .01, -1, BOTTOM - 1, x0 + zone + .5, t + 1, zb), bx(x1 - zone - .5, -1, BOTTOM - 1, x1 + .01, t + 1, zb),
-                            bx(x0 - .01, -1, zr, x0 + zone + .5, t + 1, zr + t), bx(x1 - zone - .5, -1, zr, x1 + .01, t + 1, zr + t)])
-    shape = fold(shape, [], 'z', (x0, 0), (1, 1), t, r, span=(zb, zr))
-    shape = fold(shape, [], 'z', (x1, 0), (-1, 1), t, r, span=(zb, zr))
-    tools = []
-    rows = INTAKES[intake]
+def fan_rows(m, intake):
+    """Fan layout; the five 80 mm fans move from 84 to 83 mm pitch so the outer ones clear the corner-angle tabs."""
+    from build_modular import INTAKES
+    rows = []
+    for row in INTAKES[intake]:
+        row = dict(row)
+        if row['size'] == 80:
+            old = row['xs']; row['xs'] = tuple(W / 2 + 83. * (i - 2) for i in range(5))
+            for p in m.parts:
+                b = bounds(p['shape']); x, z = (b[0] + b[3]) / 2, (b[2] + b[5]) / 2
+                if (p['group'] == 'fans' or 'self_tapping' in p['name']) and abs(z - row['z']) < 41:
+                    i = min(range(5), key=lambda k: abs(old[k] - x))
+                    p['shape'] = p['shape'].translate((row['xs'][i] - old[i], 0, 0))
+        rows.append(row)
+    return rows
 
-    def obround_y(x, z, length):
-        return obround('y', (x, 0, z), length, 5.5, 'x')
-    # Fan openings stop 6 mm outside the bend centerline; only the outer 140 mm openings lose a 0.6 mm sliver.
-    lim = x0 + zone - math.pi / 2 * (r + fab.SCS_GAUGES[2.0]['k'] * t) / 2 + 6.05
-    keep = bx(lim, -2, BOTTOM - 1, W - lim, 5, H + 1)
+
+def front_plate(m, intake):
+    """Flat fan plate, 482.6 wide: it replaces the formed carrier and both rack ears."""
+    from build_modular import GRILLE_FIX, fan_axes
+    t = T074; name = 'Upper_module_front_carrier_' + intake
+    rows = fan_rows(m, intake)
+    plate = cq.Workplane(obj=bx(-21.3, 0, BOTTOM, W + 21.3, t, H)).edges('|Y').fillet(5).val()
+    # Openings stop at X11, outside the corner-angle joint; only the outer 140 mm openings lose a 1 mm sliver.
+    keep = bx(11, -2, BOTTOM - 1, W - 11, 5, H + 1); tools = []
     for row in rows:
         tools += [cyl(x, -1, row['z'], row['opening'] / 2, 5, (0, 1, 0)).intersect(keep) for x in row['xs']]
         for z in sorted({z for _, z in fan_axes(row)}):
             xs = sorted(x for x, zz in fan_axes(row) if zz == z); i = 0
             while i < len(xs):
-                if i + 1 < len(xs) and xs[i + 1] - xs[i] < 25:
-                    tools.append(obround_y((xs[i] + xs[i + 1]) / 2, z, xs[i + 1] - xs[i] + 9)); i += 2
-                else:
-                    tools.append(obround_y(xs[i], z, 9)); i += 1
-    tools += [hx(x, 0, z, fab.SCS_NUTS['M3']['hole'], 'y') for x, z in GRILLE_FIX]
-    tools += [through_x(12, z, fab.SCS_NUTS['M3']['hole']) for z in SIDE_JOINT_Z]
+                pair = i + 1 < len(xs) and xs[i + 1] - xs[i] < 25
+                x = (xs[i] + xs[i + 1]) / 2 if pair else xs[i]
+                tools.append(obround('y', (x, 0, z), xs[i + 1] - xs[i] + 9 if pair else 9, 5.5, 'x')); i += 2 if pair else 1
+    tools += [hx(x, 0, z, fab.SCS_STANDOFF['hole'], 'y') for x, z in GRILLE_FIX]
+    # Horizontal slots take up the wall-spacing and bend tolerance of the corner angles.
+    tools += [obround('y', (x, 0, z), 6.4, 3.4, 'x') for x in (CORNER_SCREW_X, W - CORNER_SCREW_X) for z in CORNER_SCREW_Z]
+    tools += [obround('y', (x, 0, BOTTOM + 21.825 + 44.45 * i), 9.5, 6.6, 'x') for x in (-12.55, W + 12.55) for i in range(5)]
+    shape = cut_all(plate, tools)
+    notes = ('Flat SCS .074 in CRS plate, 482.6 wide; it is both the fan plate and the rack face. EIA slots 9.5 x 6.6. Five SCS M4 x 6 standoffs, '
+             'flanges on the fan side, carry the front cover. Six slotted holes take the corner-angle screws.')
+    m.sheet(name, shape, 'shell', 2.0, notes, old=name)
+    m.drop(lambda q: q['name'].startswith(('PEM_M3_Upper_module_front_carrier_', 'Front_side_M3x', 'Front_side_nut_', 'Screw_mounted_3mm_rack_ear_', 'Rack_ear_')))
+    return name, rows
+
+
+def corner_angles(m, plate):
+    """Two mirror-image angles, each fixed to one wall, with tapped tabs behind the front plate."""
+    t, r = T059, R059; y = T074; end = y + r + t
+    rows = ((225.5, 257.), (403., 421.))
+    shape = union([bx(t, end - .01, 225.5, 2 * t, 20.5, 421.)] + [q for a, b in rows for q in (bx(t, y, a, 2 * t, end, b), bx(t, y, a, 13.7, y + t, b))])
+    for a, b in rows:
+        shape = fold(shape, [], 'z', (t, y), (1, 1), t, r, span=(a, b))
+    tools = [bx(1, 0, rows[0][1], 4, y + 5.03, rows[1][0])]   # relief between the two tabs
+    tools += [hx(0, CORNER_WALL_Y, z, fab.SCS_NUTS['M3']['hole'], 'x') for z in CORNER_WALL_Z]
+    tools += [hx(CORNER_SCREW_X, y, z, fab.SCS_TAP['hole'], 'y') for z in CORNER_SCREW_Z]
     shape = cut_all(shape, tools)
-    notes = ('SCS .074 in CRS fan plate; integral side returns, R1.6. Returns sit 1.45 inside the walls; shim per the stack report. '
-             'Eight SCS M3 nuts on the returns at Y12, Z242 / 296 / 350 / 404; five SCS M3 cover nuts on the face. '
-             'Full-width top corners keep the X7.5 / X432.5 cover nuts clear of the bends.')
-    p = m.sheet(old, shape, 'shell', 2.0, notes, old=old)
-    p['side_joint_z_mm'] = list(SIDE_JOINT_Z)
-    m.drop(lambda q: q['name'].startswith(('PEM_M3_Upper_module_front_carrier_', 'Front_side_M3x8_', 'Front_side_nut_')))
-    for side, xw, xn, ax in (('left', 0., x0 + t, (1, 0, 0)), ('right', W, x1 - t, (-1, 0, 0))):
-        for z in SIDE_JOINT_Z:
-            nut = f'SCS_M3_nut_front_carrier_{side}_{z:g}'
-            m.nut(nut, (xn, 12, z), tuple(-a for a in ax), 'M3', old, 'fasteners')
-            m.screw(f'Front_side_M3x8_{int(xw)}_{z:g}', (xw, 12, z), ax, 'M3', 8, nut, 'fasteners')
-    for x, z in GRILLE_FIX:
-        nut = f'SCS_M3_nut_front_carrier_cover_{x:g}_{z:g}'
-        m.nut(nut, (x, t, z), (0, -1, 0), 'M3', old, 'intake_fasteners')
-        for q in m.parts:
-            if q['name'].startswith('Front_frame_M3x12_'):
-                b = bounds(q['shape'])
-                if abs((b[0] + b[3]) / 2 - x) < .01 and abs((b[2] + b[5]) / 2 - z) < .01:
-                    q['thread_host'] = nut
-    return p
+    for side, xw, ax in (('left', 0., (1, 0, 0)), ('right', W, (-1, 0, 0))):
+        left = side == 'left'; name = 'Front_corner_angle_' + side
+        notes = ('SCS .059 in CRS angle, R1.6 bend; left and right are mirror images. Four SCS M3 nuts take screws through the wall; three SCS-tapped '
+                 'M3 holes in the tabs take screws through the front plate. Fixed to its own wall, so it needs no shims.')
+        x = CORNER_SCREW_X if left else W - CORNER_SCREW_X
+        m.sheet(name, shape if left else shape.mirror('YZ', (W / 2, 0, 0)), 'shell', 1.5, notes, scs_taps=[[x, y, z] for z in CORNER_SCREW_Z])
+        xn = 2 * t if left else W - 2 * t
+        for z in CORNER_WALL_Z:
+            nut = f'SCS_M3_nut_corner_angle_{side}_{z:g}'
+            m.nut(nut, (xn, CORNER_WALL_Y, z), tuple(-a for a in ax), 'M3', name, 'fasteners')
+            m.screw(f'Corner_angle_wall_M3x6_{side}_{z:g}', (xw, CORNER_WALL_Y, z), ax, 'M3', 6, nut, 'fasteners')
+        for z in CORNER_SCREW_Z:
+            m.screw(f'Front_plate_M3x6_{side}_{z:g}', (x, 0, z), (0, 1, 0), 'M3', 6, name, 'fasteners')
 
 
-def rack_ears(m):
-    """.074 in rack ears: the EIA holes become horizontal slots outside the bend distortion zone."""
-    t, r = T074, R074
-    zlevels = (252, 354)
-    for side in ('left', 'right'):
-        face = bx(-21.3, -t, BOTTOM, 0, 0, H); flange = bx(-t, 0, BOTTOM, 0, 64, H)
-        ear = fold(union([face, flange]), [], 'z', (0, -t), (-1, 1), t, r)
-        tools = [hx(0, y, z, 4.5, 'x') for y in (32, 55) for z in zlevels]
-        tools += [hx(0, 12, z, 6.6, 'x') for z in SIDE_JOINT_Z]
-        # Slots 6.6 wide allow -0.45 / +0.7 mm about the EIA axis X-12.55 for an M6 or 10-32 rack screw: the outer end keeps 5 mm
-        # to the rounded free edge and the inner end stays 6 mm outside the bend centerline.
-        tools += [obround('y', (-12.425, 0, BOTTOM + 21.825 + 44.45 * i), 7.75, 6.6, 'x') for i in range(5)]
-        ear = cut_all(ear, tools)
-        # Round the free corners: R5 on the rack face, R3 on the rear of the flange.
-        b = bounds(ear)
-        front = [e for e in ear.Edges() if e.geomType() == 'LINE' and abs(e.Length() - t) < 1e-5 and abs(e.Center().x + 21.3) < 1e-5
-                 and min(abs(e.Center().z - b[2]), abs(e.Center().z - b[5])) < 1e-5]
-        assert len(front) == 2
-        ear = ear.fillet(5, front)
-        rear_edges = [e for e in ear.Edges() if e.geomType() == 'LINE' and abs(e.Length() - t) < 1e-5 and abs(e.Center().y - 64) < 1e-5
-                      and min(abs(e.Center().z - b[2]), abs(e.Center().z - b[5])) < 1e-5]
-        assert len(rear_edges) == 2
-        ear = ear.fillet(3, rear_edges)
-        if side == 'right':
-            ear = ear.mirror('YZ', (W / 2, 0, 0))
-        name = 'Screw_mounted_rack_ear_' + side
-        notes = ('SCS .074 in CRS rack ear, R1.6 bend. Rack holes are 6.6 x 7.75 horizontal slots on the EIA axis, '
-                 '-0.45 / +0.7 mm adjustment; edges stay 6 mm outside the bend centerline and 5 mm inside the rounded free edge. Front free corners R5; flange rear corners R3.')
-        m.sheet(name, ear, 'rack_ears', 2.0, notes, old='Screw_mounted_3mm_rack_ear_' + side, color='#526776', corner_radii_mm=dict(front_free_corners=5, rear_flange_free_corners=3))
-        ax = (1, 0, 0) if side == 'left' else (-1, 0, 0)
-        for y in (32, 55):
-            for z in zlevels:
-                old = f'Rack_ear_{side}_M4x10_side_screw_{y}_{z}'
-                host = next(q['name'] for q in m.parts if q['name'] == f'SCS_M4_nut_U_body_rack_ear_{side}_{y}_{z}')
-                m.drop(lambda q: q['name'] == old)
-                m.screw(old, (-t if side == 'left' else W + t, y, z), ax, 'M4', 10, host, 'fasteners')
+def front_cover(m, plate):
+    """The cover frame bears on five standoffs in the front plate; the mesh is cut back around them."""
+    s = fab.SCS_STANDOFF
+    frame, mesh = m.get('Front_full_face_mesh_clamping_frame'), m.get('Stock_hex_perforated_mesh_cut_to_size')
+    seat = T074 - s['length']                      # front end of the standoffs
+    shift = seat - (bounds(frame['shape'])[1] + T059)
+    fixing, rivets = mesh['mounting_holes_xz'], frame['rivet_holes_xz']
+    b = [v + (shift if k in (1, 4) else 0) for k, v in enumerate(bounds(frame['shape']))]
+    shape = cut_all(frame['shape'].translate((0, shift, 0)), [hx(x, 0, z, 5.5, 'y') for x, z in fixing])
+    notes = ('SCS .059 in CRS cover frame, flat. Twelve large-flange blind rivets hold the stock mesh with no washers. Five diameter 5.5 holes seat '
+             'on the M4 standoffs in the front plate; five M4 x 6 screws remove the finished cover.')
+    m.sheet(frame['name'], shape, frame['group'], 1.5, notes, old=frame['name'], rivet_holes_xz=rivets)
+    mesh['shape'] = cut_all(mesh['shape'].translate((0, shift, 0)), [hx(x, 0, z, 9., 'y') for x, z in fixing])
+    mesh['mounting_hole_diameter_mm'] = 9.
+    back = bounds(mesh['shape'])[4]; grip = back - b[1]
+    m.drop(lambda q: q['name'].startswith(('Front_cover_metric_', 'Front_cover_M3_large_washer_', 'Front_cover_rivet_', 'Front_frame_M3x12_')))
+    for i, (x, z) in enumerate(rivets, 1):
+        q = m.rivet(f'Front_cover_rivet_{i}', (x, back, z), (0, -1, 0), grip, LARGE_FLANGE_RIVET, 'intake_grilles')
+        q['notes'] = 'Set from the mesh side with the cover off the chassis. The formed tail faces outside.'
+    for x, z in fixing:
+        name = f'Front_cover_SCS_standoff_M4_{x:g}_{z:g}'
+        m.hardware(name, standoff_shape((x, T074, z), (0, -1, 0)), 'intake_fasteners', False, '#b39451', catalog=s['catalog'],
+                   specification=s['description'], thread_host=plate, scs_installed=True)
+        m.screw(f'Front_frame_M4x6_{x:g}_{z:g}', (x, b[1], z), (0, 1, 0), 'M4', 6, name, 'intake_fasteners')
+    m.report['front'].update(mesh_gap_mm=round(-back, 4), spacer_length_mm=None, spacer_catalog=None, carrier_thickness_mm=T074, cover_nuts='SCS M4 x 6 standoffs in the front plate')
+    m.report['riveted_front_cover'].update(rivet=LARGE_FLANGE_TEXT, washer=None, grip_stack_mm=round(grip, 4), allowed_grip_mm=[1.6, 3.2],
+        inward_projection_from_mesh_mm=1.1, rivet_head_to_carrier_mm=round(-back - 1.1, 4),
+        installation='Set each rivet from the mesh side through mesh and frame, with the cover off the chassis. The formed tail faces outside.',
+        qualification='Check the grip and the formed tail on a coupon before riveting the cover.')
 
 
 def rear_sill(m):
-    """.048 in angle riveted to the floor; replaces the welded-return sill."""
+    """.048 in angle riveted to the floor; the lapped rear panel screws to its nuts from the rear."""
     t, r = T048, R048
-    top = 242.25
-    web = bx(4., 469, BOTTOM + T059, W - 4., 469 + t, top)
-    foot = bx(4., 455, BOTTOM + T059, W - 4., 469 + t, BOTTOM + T059 + t)
-    shape = form([web, foot], [('x', (469 + t, BOTTOM + T059), (-1, 1))], t, r)
-    shape = cut_all(shape, [hx(x, SILL_RIVET_Y, BOTTOM, 3.3, 'z') for x in SILL_RIVET_X])
-    notes = ('SCS .048 in CRS angle, R1.14 bend. Five 97447A801 rivets join the foot to the floor; heads up, tails below the floor inside '
-             'the adapter opening. Web top level with the tray underside, 1.5 below the cartridge rear panel.')
-    m.sheet('Upper_module_rear_sill_angle', shape, 'shell', 1.2, notes, old='Upper_module_rear_sill_with_side_returns')
+    face = 469 - .03; top = 241.25; z0 = BOTTOM + T059; name = 'Upper_module_rear_sill_angle'
+    web = bx(4., face - t, z0, W - 4., face, top)
+    foot = bx(4., face - 14., z0, W - 4., face, z0 + t)
+    shape = form([web, foot], [('x', (face, z0), (-1, 1))], t, r)
+    shape = cut_all(shape, [hx(x, SILL_RIVET_Y, BOTTOM, 3.3, 'z') for x in SILL_RIVET_X] + [hx(x, face, SILL_SCREW_Z, fab.SCS_NUTS['M4']['hole'], 'y') for x in SILL_SCREW_X])
+    notes = ('SCS .048 in CRS angle, R1.14 bend. Five 97447A801 rivets join the foot to the floor, set from below: the 0.8 mm heads fit in the gasket gap above the RM53-502 lid; the 3 mm tails would not. Four SCS M4 nuts on the front face take '
+             'the rear-panel screws. Fit this part before the side angles. Web top 1.0 below the tray.')
+    m.sheet(name, shape, 'shell', 1.2, notes, old='Upper_module_rear_sill_with_side_returns')
     m.drop(lambda q: q['name'].startswith(('Rear_sill_', 'PEM_M3_Upper_module_rear_sill')))
     for i, x in enumerate(SILL_RIVET_X, 1):
-        m.rivet(f'Rear_sill_rivet_{i}', (x, SILL_RIVET_Y, BOTTOM + T059 + t), (0, 0, -1), t + T059, ALUMINUM_RIVET, 'fasteners')
-
-
-def adapter(m):
-    """OEM lid adapter: ring between the OEM walls with integral, undrilled side returns."""
-    t, r = T059, R059
-    x0, x1 = 2.5, W - 2.5
-    ring = bx(x0, 0, 220, x1, 485, 220 + t)
-    returns = [bx(x0, 20, 205, x0 + t, 465, 220), bx(x1 - t, 20, 205, x1, 465, 220)]
-    shape = form([ring] + returns, [('y', (x0, 220 + t), (1, -1), dict(span=(20, 465), relief=True)),
-                                    ('y', (x1, 220 + t), (-1, -1), dict(span=(20, 465), relief=True))], t, r)
-    outline = [(19, 15), (421, 15), (421, 100), (425, 100), (425, 181), (421, 181), (421, 470), (19, 470), (19, 181), (15, 181), (15, 100), (19, 100)]
-    opening = cq.Workplane('XY').polyline(outline).close().extrude(4).edges('|Z').fillet(1.5).val().translate((0, 0, 219))
-    shape = cut_all(shape, [opening] + [hx(x, y, 220, fab.SCS_NUTS['M3']['hole'], 'z') for x in (12, 428) for y in (80, 242.5, 410)])
-    notes = ('SCS .059 in CRS ring 435 wide between the OEM walls, R1.6 returns 1.0 inside them. Returns are blank: transfer-drill the OEM '
-             'screw holes on assembly. Six SCS M3 nuts locate the module at X12 / X428.')
-    m.sheet('Replacement_lid_adapter_with_undrilled_OEM_side_returns', shape, 'adapter', 1.5, notes,
-            old='Replacement_lid_adapter_with_undrilled_OEM_side_returns', drill_on_assembly='OEM side-return screw holes')
-    gasket = m.get('Adapter_perimeter_gasket_0p75_nominal')
-    gasket['shape'] = cut_all(bx(x0, 0, 220 + t, x1, 485, BOTTOM), [opening.translate((0, 0, 2))] + [hx(x, y, 221, 3.4, 'z') for x in (12, 428) for y in (80, 242.5, 410)])
-    m.drop(lambda q: q['name'].startswith(('PEM_M3_Replacement_lid_adapter', 'Module_to_adapter_', 'Adapter_captive_nut_')))
-    for x in (12, 428):
-        for y in (80, 242.5, 410):
-            nut = f'SCS_M3_nut_adapter_{x}_{y:g}'
-            m.nut(nut, (x, y, 220), (0, 0, 1), 'M3', 'Replacement_lid_adapter_with_undrilled_OEM_side_returns', 'adapter_fasteners')
-            m.screw(f'Module_to_adapter_M3x8_{x}_{y:g}', (x, y, BOTTOM + T059), (0, 0, -1), 'M3', 8, nut, 'adapter_fasteners')
+        m.rivet(f'Rear_sill_rivet_{i}', (x, SILL_RIVET_Y, BOTTOM), (0, 0, 1), t + T059, ALUMINUM_RIVET, 'fasteners')
+    for x in SILL_SCREW_X:
+        nut = f'SCS_M4_nut_rear_sill_{x:g}'
+        m.nut(nut, (x, face - t, SILL_SCREW_Z), (0, 1, 0), 'M4', name, 'fasteners')
+        m.screw(f'Rear_panel_to_sill_M4x8_{x:g}', (x, 469 + T048, SILL_SCREW_Z), (0, -1, 0), 'M4', 8, nut, 'rear_release')
 
 
 # ------------------------------------------------------------- fixed interior
 
-def bearing_frame(m, handhold_x):
-    """One formed frame replaces the bolted side angles and the spot-welded front angle."""
-    t, r = T059, R059
-    x0, x1 = 1.5 + INSERT_GAP, W - 1.5 - INSERT_GAP
-    y0, ye, zt = 179.2, 468.2, 242.25
-    zb = BOTTOM + 3.5
-    plate = bx(x0, y0, zt - t, x1, ye, zt).cut(bx(20, 198.2, zt - 2, 420, ye + 1, zt + 1))
-    zone = r + t
-    fa, fb = x0 + zone + 2, x1 - zone - 2
-    ys = y0 + zone + 2
-    front = bx(fa, y0, zb, fb, y0 + t, zt - t)
-    sides = [bx(x0, ys, zb, x0 + t, ye, zt - t), bx(x1 - t, ys, zb, x1, ye, zt - t)]
-    # Square corner notches relieve all three bends; the flanges end at the notch edges.
-    plate = cut_all(plate, [bx(x0 - 1, y0 - 1, zt - 2, fa, ys, zt + 1), bx(fb, y0 - 1, zt - 2, x1 + 1, ys, zt + 1)])
-    shape = form([plate, front] + sides, [('x', (y0, zt), (1, -1), dict(span=(fa, fb))),
-                                          ('y', (x0, zt), (1, -1), dict(span=(ys, ye))),
-                                          ('y', (x1, zt), (-1, -1), dict(span=(ys, ye)))], t, r)
-    tools = [hx(x, HOLD_DOWN_Y, zt, fab.SCS_NUTS['M4']['hole'], 'z') for x in HOLD_DOWN_X]
-    tools += [hx(x, HANDHOLD_SCREW_Y, zt, 8., 'z') for x in handhold_x]
-    tools += [through_x(y, BEARING_SCREW_Z, fab.SCS_NUTS['M3']['hole']) for y in BEARING_SCREW_Y]
-    shape = cut_all(shape, tools)
-    notes = ('SCS .059 in CRS bearing frame, R1.6 bends: front flange and two side flanges, one part. Four SCS M4 nuts take the tray '
-             'hold-downs; eight SCS M3 nuts take the wall screws. Flanges sit 1.45 inside the walls; fit shim washers per the stack report. '
-             'Diameter 8 holes clear the handhold nuts.')
-    for old in ('Bolted_folded_side_bearing_1.5', 'Bolted_folded_side_bearing_420'):
-        m.drop(lambda q, o=old: q['name'] == o)
-    m.sheet('Cartridge_bearing_frame', shape, 'guides', 1.5, notes, old='Front_bearing_angle_spot_welded_to_side_angles')
-    m.drop(lambda q: q['name'].startswith(('Side_ledge_M3', 'PEM_M3_Bolted_folded_side_bearing', 'PEM_M4_Front_bearing_angle', 'Tray_M4x8_hold_down_')))
-    for side, xw, xn, ax in (('left', 0., x0 + t, (1, 0, 0)), ('right', W, x1 - t, (-1, 0, 0))):
-        for y in BEARING_SCREW_Y:
-            nut = f'SCS_M3_nut_bearing_frame_{side}_{y:g}'
-            m.nut(nut, (xn, y, BEARING_SCREW_Z), tuple(-a for a in ax), 'M3', 'Cartridge_bearing_frame', 'fasteners')
-            head = xw - .5 if side == 'left' else xw + .5
-            m.screw(f'Side_ledge_M3x8_{side}_{y:g}', (head, y, BEARING_SCREW_Z), ax, 'M3', 8, nut, 'fasteners')
-            m.hardware(f'Side_ledge_M3_washer_{side}_{y:g}', cyl(head, y, BEARING_SCREW_Z, 3.5, .5, ax).cut(cyl(head, y, BEARING_SCREW_Z, 1.6, .5, ax)), 'fasteners',
-                       catalog='90965A130', specification='M3 washer, 7 OD x 0.5 nominal')
-    for x in HOLD_DOWN_X:
-        nut = f'SCS_M4_nut_bearing_frame_hold_down_{x:g}'
-        m.nut(nut, (x, HOLD_DOWN_Y, zt - t), (0, 0, 1), 'M4', 'Cartridge_bearing_frame', 'guides')
-        m.screw(f'Tray_M4x8_hold_down_{x:g}', (x, HOLD_DOWN_Y, zt + T059), (0, 0, -1), 'M4', 8, nut, 'hold_downs')
+def side_angles(m):
+    """Two identical angles carry the cartridge. Each hangs on one wall, so the wall spacing does not matter."""
+    t, r = T059, R059; y0, y1 = ANGLE_Y; zt = 242.25; mid = (y0 + y1) / 2
+    shape = form([bx(t, y0, zt - t, 20, y1, zt), bx(t, y0, 225.75, 2 * t, y1, zt)], [('y', (t, zt), (1, -1))], t, r)
+    holds = (HOLD_DOWN_Y, 2 * mid - HOLD_DOWN_Y)       # symmetric about mid length, so one part fits both walls
+    shape = cut_all(shape, [hx(0, y, ANGLE_WALL_Z, fab.SCS_NUTS['M3']['hole'], 'x') for y in ANGLE_WALL_Y]
+                    + [hx(HOLD_DOWN_X[0], y, zt, fab.SCS_NUTS['M4']['hole'], 'z') for y in holds])
+    notes = ('SCS .059 in CRS angle, R1.6 bend; two identical parts, one turned end for end. Four SCS M3 nuts take the wall screws; two SCS M4 nuts '
+             'take the tray hold-down at either end. Fixed to its own wall, so it needs no shims. Fit after the rear sill.')
+    m.drop(lambda q: q['name'].startswith(('Bolted_folded_side_bearing', 'Front_bearing_angle_spot_welded', 'Side_ledge_M3', 'PEM_M3_Bolted_folded_side_bearing', 'PEM_M4_Front_bearing_angle', 'Tray_M4x8_hold_down_')))
+    centre = cq.Vector(W / 2, mid, 0)
+    for side, xw, xn, ax in (('left', 0., 2 * t, (1, 0, 0)), ('right', W, W - 2 * t, (-1, 0, 0))):
+        left = side == 'left'; name = 'Cartridge_side_angle_' + side
+        m.sheet(name, shape if left else shape.rotate(centre, centre + cq.Vector(0, 0, 1), 180), 'guides', 1.5, notes, drawing_family='Cartridge_side_angle_left')
+        for y in ANGLE_WALL_Y:
+            nut = f'SCS_M3_nut_side_angle_{side}_{y:g}'
+            m.nut(nut, (xn, y, ANGLE_WALL_Z), tuple(-a for a in ax), 'M3', name, 'fasteners')
+            m.screw(f'Side_angle_M3x6_{side}_{y:g}', (xw, y, ANGLE_WALL_Z), ax, 'M3', 6, nut, 'fasteners')
+        x = HOLD_DOWN_X[0 if left else 1]
+        for y in holds:
+            m.nut(f'SCS_M4_nut_side_angle_{side}_{y:g}', (x, y, zt - t), (0, 0, 1), 'M4', name, 'guides')
+        m.screw(f'Tray_M4x8_hold_down_{x:g}', (x, HOLD_DOWN_Y, zt + T059), (0, 0, -1), 'M4', 8, f'SCS_M4_nut_side_angle_{side}_{HOLD_DOWN_Y:g}', 'hold_downs')
 
 
 def restraint_angles(m):
@@ -494,7 +460,7 @@ def crossbar(m):
     p = m.get('Removable_chassis_crossbar')
     data = {k: v for k, v in p.items() if k not in ('shape', 'name', 'group', 'role', 'moving', 'visible', 'color', 'notes', 'thickness_mm')}
     notes = ('SCS .059 in CRS channel 431 x 35 x 17, two R1.6 bends. Four 4.5 x 9.5 top slots, X12 / 24 / 416 / 428, take M4 x 8 release '
-             'screws with +/-2.5 mm length adjustment. Twenty SCS M3 nuts in ten pairs on the rear leg for custom supports.')
+             'screws with +/-2.5 mm length adjustment. Sixteen SCS M3 nuts in eight pairs on the rear leg for custom supports.')
     m.sheet('Removable_chassis_crossbar', bar, 'crossbar', 1.5, notes, old='Removable_chassis_crossbar', **data)
     names = {q['name']: q for q in old}
     for q in old:
@@ -539,48 +505,49 @@ def crossbar(m):
 
 # ------------------------------------------------------------------- cartridge
 
+def slot_centres():
+    return [x - 9.21 for x in _AXES]
+
+
+def tray_screw_x():
+    return [slot_centres()[i] + 10.16 for i in TRAY_SCREW_TEETH]
+
+
 def tray(m, handhold_x):
+    """One formed sheet: side flanges, a front stiffening lip and a rear flange with the bracket-toe notches."""
+    from manufacturing_revision import ADAPTER_FIXING_Y
     t, r = T059, R059
-    y0, y1, z = 179.2, 469., 242.25
+    y0, y1, z = ANGLE_Y[0], 469., 242.25
     plate = bx(4.5, y0, z, 435.5, y1, z + t)
     flanges = [bx(4.5, 198.2, z + t, 4.5 + t, 458.2, 254.25), bx(435.5 - t, 198.2, z + t, 435.5, 458.2, 254.25)]
-    shape = form([plate] + flanges, [('y', (4.5, z), (1, 1), dict(span=(198.2, 458.2), relief=True)),
-                                     ('y', (435.5, z), (-1, 1), dict(span=(198.2, 458.2), relief=True))], t, r)
-    fixing = [(x, y) for x in (25., 209.5, 230.5, 415.) for y in (220., 439.)]
+    rear = bx(4.5, y1 - t, z + t, 435.5, y1, 257.8)
+    lip = bx(22, y0, 228.25, 418, y0 + t, z)
+    shape = form([plate, rear, lip] + flanges, [('x', (y1, z), (-1, 1), dict(span=(4.5, 435.5))), ('x', (y0, z + t), (1, -1), dict(span=(22, 418), relief=True)),
+                                                ('y', (4.5, z), (1, 1), dict(span=(198.2, 458.2), relief=True)),
+                                                ('y', (435.5, z), (-1, 1), dict(span=(198.2, 458.2), relief=True))], t, r)
+    fixing = [(x, y) for x in (25., 209.5, 230.5, 415.) for y in ADAPTER_FIXING_Y]
     tools = [hx(x, y, z, fab.SCS_NUTS['M3']['hole'], 'z') for x, y in fixing]
     tools += [hx(x, HANDHOLD_SCREW_Y, z, fab.SCS_NUTS['M3']['hole'], 'z') for x in handhold_x]
-    # Slotted hold-down holes let the cartridge shift +/-1.5 in X to center the brackets in the rear apertures.
-    tools += [obround('z', (x, HOLD_DOWN_Y, z), 7.5, 4.5, 'x') for x in HOLD_DOWN_X]
-    tools += [hx(x, y, z, 3.3, 'z') for x in STIFFENER_RIVET_X for y in (203.5, 453.5)]
-    tools += [bx(x - 6, TOE_COMB_Y - .5, z - 1, x + 6, TOE_COMB_Y + t + .5, z + 3) for x in comb_tab_x()]
+    # Hold-down slots, 6 in X by 8 in Y: the panel screws set the fore-aft position, not these.
+    tools += [obround('z', (x, HOLD_DOWN_Y, z), 8., 6., 'y') for x in HOLD_DOWN_X]
+    # Bracket toes drop into 13.2 mm notches: the 10.19 toe plus the worst-case position error on each side (scs-stackups.json).
+    # The socket and shelf screw locate each card; the notch only guides the toe.
+    centres = slot_centres()
+    tools += [bx(c - TOE_NOTCH / 2, 460, 252., c + TOE_NOTCH / 2, 470, 260) for c in centres] + [bx(0, 460, 252., centres[0], 470, 260)]
+    tools += [hx(x, 460, TRAY_SCREW_Z, fab.SCS_TAP['hole'], 'y') for x in tray_screw_x()]
     shape = cut_all(shape, tools)
-    notes = ('SCS .059 in CRS tray, R1.6 partial side bends with reliefs. Twelve SCS M3 nuts: eight adapter and four handhold. Hold-down slots 4.5 x 7.5 allow +/-1.5 mm in X. Ten '
-             'diameter 3.3 holes rivet the two stiffener angles. Four 12 x 2.5 slots take the toe-comb tabs.')
+    notes = ('SCS .059 in CRS tray, R1.6 bends. The rear flange has 21 toe notches 13.2 wide and five SCS-tapped M3 holes for the rear panel; the front '
+             'lip stiffens the tray. Twelve SCS M3 nuts: eight adapter and four handhold. Two 6 x 8 hold-down slots. No comb, stiffener or rivet.')
     p = m.sheet('GPU_tray_two_side_bends', shape, 'cassette', 1.5, notes, old='GPU_tray_two_side_bends', moving=True)
-    m.drop(lambda q: q['name'].startswith(('Adapter_tray_PEM_M3_',)))
+    p['scs_taps'] = [[x, y1, TRAY_SCREW_Z] for x in tray_screw_x()]
+    m.drop(lambda q: q['name'].startswith(('Adapter_tray_PEM_M3_', 'GPU_tray_spot_welded_channel_', 'Upper_bank_toe_receiver')))
     for i, (x, y) in enumerate(fixing, 1):
         nut = f'Adapter_tray_SCS_nut_M3_{i}'
         m.nut(nut, (x, y, z), (0, 0, 1), 'M3', p['name'], moving=True)
         m.get(f'Adapter_M3x12_screw_{i}')['thread_host'] = nut
+    for x in tray_screw_x():
+        m.screw(f'Rear_panel_to_tray_M3x6_{x:g}', (x, 469 + T048, TRAY_SCREW_Z), (0, -1, 0), 'M3', 6, p['name'], moving=True)
     return p
-
-
-def stiffeners(m):
-    """Two identical .059 in angles riveted under the tray; they replace the spot-welded hat channels."""
-    t, r = T059, R059
-    z = 242.25
-    for name, y0, y1, corner, into in (('front', 199.2, 214.0, 214.0, -1), ('rear', 443.0, 457.8, 443.0, 1)):
-        flat = bx(22, y0, z - t, 418, y1, z)
-        leg_y = (y1 - t, y1) if into < 0 else (y0, y0 + t)
-        leg = bx(22, leg_y[0], 228.25, 418, leg_y[1], z)
-        shape = fold(union([flat, leg]), [], 'x', (corner, z), (into, -1), t, r)
-        ry = 203.5 if name == 'front' else 453.5
-        shape = cut_all(shape, [hx(x, ry, z, 3.3, 'z') for x in STIFFENER_RIVET_X])
-        part = f'GPU_tray_riveted_stiffener_{name}'
-        notes = 'SCS .059 in CRS angle 396 long, R1.6 bend. Five 97447A801 rivets join it to the tray; heads on the tray top, set from above.'
-        m.sheet(part, shape, 'cassette', 1.5, notes, old=f'GPU_tray_spot_welded_channel_{146 if name == "front" else 399}', moving=True)
-        for i, x in enumerate(STIFFENER_RIVET_X, 1):
-            m.rivet(f'Tray_stiffener_{name}_rivet_{i}', (x, ry, z + T059), (0, 0, -1), 2 * t, ALUMINUM_RIVET, 'fasteners', moving=True)
 
 
 def bracket_screws(parts):
@@ -593,50 +560,6 @@ def screw_axes_x(parts):
 
 
 _AXES = []
-
-
-COMB_SEGMENTS = 3          # seven notches each; every segment is under 12 in for the tighter SCS cut tolerance
-
-
-def comb_segments():
-    """Notch centers of each toe-comb segment."""
-    centres = [x - 9.21 for x in _AXES]
-    n = len(centres) // COMB_SEGMENTS
-    return [centres[k * n:(k + 1) * n] for k in range(COMB_SEGMENTS)]
-
-
-def comb_tab_x():
-    """Front-tab centers: two per segment, on the second and fifth teeth."""
-    return [c[i] + 10.16 for c in comb_segments() for i in (1, 4)]
-
-
-def toe_comb(m):
-    """Three identical self-aligning comb segments keep the 0.6 lateral and 0.44 fore-aft toe clearances without a weld."""
-    t, r = T059, R059
-    z0, z1 = 256.3, 256.3 + t
-    coat = 2 * COAT.get('Upper_bank_toe_receiver_1', 0.)
-    teeth_all = []
-    m.drop(lambda q: q['name'] == 'Upper_bank_toe_receiver')
-    for k, centres in enumerate(comb_segments(), 1):
-        xa, xb = centres[0] - 10.16 + .5, centres[-1] + 10.16 - .5
-        plate = bx(xa, TOE_COMB_Y, z0, xb, 469, z1)
-        web = bx(xa, TOE_COMB_Y, 243.75, xb, TOE_COMB_Y + t, z1)
-        shape = fold(union([plate, web]), [], 'x', (TOE_COMB_Y, z1), (1, -1), t, r)
-        shape = cut_all(shape, [bx(c - 5.395 - coat / 2, 469 - 1.3 - coat, z0 - 1, c + 5.395 + coat / 2, 470, z1 + 1) for c in centres])
-        # Rear tabs between the notches pass through panel slots; two front tabs drop into tray slots.
-        teeth = [c + 10.16 for c in centres[:-1]]
-        rear_tabs = [bx(x - 2.5, 469 - .01, z0, x + 2.5, 469 + T048 + 1.5, z1) for x in teeth]
-        front_tabs = [bx(x - 4, TOE_COMB_Y, 243.75 - T059 + .25, x + 4, TOE_COMB_Y + t, 243.75 + .01) for x in (centres[1] + 10.16, centres[4] + 10.16)]
-        shape = union([shape] + rear_tabs + front_tabs).clean()
-        # A diameter 2 hole in the web hangs the segment for coating.
-        shape = cut_all(shape, [hx(centres[2] + 10.16, TOE_COMB_Y, 246., 2.0, 'y')])
-        notes = ('SCS .059 in CRS toe-comb segment, one of three, R1.6 bend. Seven notches 10.79 x 1.3 on 20.32 pitch keep 0.6 lateral and '
-                 '0.44 fore-aft toe clearance. Six 5 mm rear tabs ride in 7 mm panel slots so the segment centers itself on the bracket toes; '
-                 'two 8 mm front tabs drop into tray slots. No weld or fastener.')
-        m.sheet(f'Upper_bank_toe_receiver_{k}', shape, 'cassette', 1.5, notes, moving=True, drawing_family='Upper_bank_toe_receiver_1',
-                rear_tab_x_mm=teeth, color='#aebbc6')
-        teeth_all += teeth
-    return teeth_all
 
 
 def handholds(m):
@@ -671,113 +594,104 @@ def handhold_hardware(m, xs):
         m.screw(f'Handhold_M3x6_{x:g}', (x, HANDHOLD_SCREW_Y, 243.75 + T059), (0, 0, -1), 'M3', 6, nut, moving=True)
 
 
-def rear_panel(m, teeth):
-    """Twenty-one-slot rear panel (.048 in) and a separate tapped .074 in shelf for the GPU bracket screws."""
+def rear_panel(m):
+    """Twenty-one-slot panel lapped over the tray flange and the sill, and the tapped shelf it carries.
+
+    Panel and shelf move together on vertical slots, +/-2 mm, so the bracket shelf is set to the seated cards
+    before the screws are tightened.
+    """
     t, r = T048, R048
-    xs = _AXES; centres = [x - 9.21 for x in xs]
-    xl, xr = 1.5 + CARTRIDGE_RETURN_GAP, W - 1.5 - CARTRIDGE_RETURN_GAP
-    st = T074; web_top = SHELF_TOP - st
-    zb, rtop = 243.75, 262.
-    web = bx(xl, 469, zb, xr, 469 + t, web_top)
-    # The first aperture sits too close to a full-height left bend, so the left return stops below the apertures.
-    returns = [bx(xl, 469, zb, xl + t, CARTRIDGE_REAR, rtop), bx(xr - t, 469, zb, xr, CARTRIDGE_REAR, web_top)]
-    shelf_tab_x = [xs[i] + 10.16 for i in (0, 6, 13, 19)]
+    centres = slot_centres()
+    xl, xr = 4.9, 436.6; zb, zs = 226., 262.
+    web_top = SHELF_TOP - T074
+    web = [bx(3.4, 469, zs, xr, 469 + t, web_top), bx(xl, 469, zb, xr, 469 + t, zs)]
+    # The first aperture sits too close to a full-height left bend: the ear bends only below it.
+    ear = [bx(xl, 469, zb, xl + t, 485, zs), bx(xl, 474, zs, xl + t, 485, 372)]
+    ret = [bx(xr - t, 469, zb, xr, 485, web_top), bx(xr - t, 474, web_top, xr, 485, 380)]
+    shelf_tab_x = [centres[i] + 9.21 + 10.16 for i in (0, 6, 13, 19)]
     tabs = [bx(x - 3, 469, web_top - .01, x + 3, 469 + t, SHELF_TOP - .2) for x in shelf_tab_x]
-    shape = union([web] + returns + tabs)
-    shape = cut_all(shape, [bx(xl - .01, 469 - 1, rtop, xl + r + t + .5, 469 + t + .01, rtop + t)])
-    shape = fold(shape, [], 'z', (xl, 469), (1, 1), t, r, span=(zb, rtop))
+    shape = cut_all(union(web + ear + ret + tabs), [bx(3, 468, zs, xl + r + t + .5, 469 + t + .01, zs + 1.5), bx(xl - .01, 469 + t, zs, xl + t + .01, 474, zs + 1.5)])
+    shape = fold(shape, [], 'z', (xl, 469), (1, 1), t, r, span=(zb, zs))
     shape = fold(shape, [], 'z', (xr, 469), (-1, 1), t, r, span=(zb, web_top))
-    gw = 197.35 + 72.25
+    gw = 197.35 + 72.25; y, z = SHELF_SCREW; near = bx(-9, 400, 300, 20, 500, 400)
     tools = [bx(c - 7.5, 468, gw - .67, c + 7.5, 471, gw - .67 + 100.5) for c in centres]
-    tools += [bx(x - 3.5, 468, 256.3 - .1, x + 3.5, 471, 256.3 + T059 + .1 + 2 * COAT.get(PANEL, 0.)) for x in teeth]
-    tools += [through_x(CASSETTE_SCREW_Y[0], CASSETTE_SCREW_Z[0], fab.SCS_NUTS['M3']['hole'])]
-    tools += [hx(W, CASSETTE_SCREW_Y[0], CASSETTE_SCREW_Z[1], fab.SCS_NUTS['M3']['hole'], 'x')]
-    shape = cut_all(shape, tools)
-    notes = ('SCS .048 in CRS panel, R1.14 side bends; 21 apertures 15 x 100.5 on 20.32 pitch. The left return stops below the apertures '
-             'so the first aperture stays 6 mm outside the bend zone; the right return is full height. Twenty 7 x 1.7 slots carry the '
-             'self-aligning toe comb. Three SCS M3 nuts for the cartridge side screws; flush tabs on the top edge locate the tapped shelf.')
-    p = m.sheet(PANEL, shape, 'cassette', 1.2, notes, old=PANEL, moving=True)
+    tools += [obround('y', (x, 470, TRAY_SCREW_Z), 7, 4., 'z') for x in tray_screw_x()]
+    tools += [obround('y', (x, 470, SILL_SCREW_Z), 8, 5.5, 'z') for x in SILL_SCREW_X]
+    tools += [hx(0, y, z, 3.4, 'x').intersect(near), bx(430, 476.6, web_top - .6, 440, 482.6, SHELF_TOP + .6)]
+    notes = ('SCS .048 in CRS panel, R1.14 side bends; 21 apertures 15 x 100.5 on 20.32 pitch. Five 4 x 7 slots join it to the tray flange and four '
+             '5.5 x 8 slots to the rear sill, all from the rear. The slots give +/-2 mm of height adjustment for the bracket shelf.')
+    p = m.sheet(PANEL, cut_all(shape, tools), 'cassette', 1.2, notes, old=PANEL, moving=True)
     p.pop('tapped', None)
-    # Separate tapped shelf: plate on the web top edge, a rear leg and one left end flange.
+    # Shelf: the left flange screws to the panel ear and a right tab sits in the panel return.
     s, sr = T074, R074
-    zone = sr + s
-    ef_y0 = 469 + t + .3
-    x_end = xr - t - 1.5
-    plate = bx(xl, 469, web_top, x_end, SHELF_REAR, SHELF_TOP)
-    # The leg ends leave a full minimum flange beside the end-flange bend.
-    leg_x = (xl + zone + 6.75, x_end - 3.)
+    a, xe, zone = 6.2, 433.88, sr + s
+    plate = union([bx(a, 469, web_top, xe, SHELF_REAR, SHELF_TOP), bx(xe - .01, 477.1, web_top, 436.9, 482.1, SHELF_TOP)])
+    leg_x = (a + zone + 6.75, xe - 3)
     leg = bx(leg_x[0], SHELF_REAR - s, 356., leg_x[1], SHELF_REAR, web_top)
-    end = bx(xl, ef_y0, 354., xl + s, SHELF_REAR, web_top)
+    end = bx(a, 470.52, 354., a + s, SHELF_REAR, web_top)
     shelf = form([plate, leg, end], [('x', (SHELF_REAR, SHELF_TOP), (-1, -1), dict(span=leg_x, relief=True)),
-                                     ('y', (xl, SHELF_TOP), (1, -1), dict(span=(ef_y0, SHELF_REAR), relief=True))], s, sr)
-    stools = [hx(x, SHELF_SCREW_Y, SHELF_TOP, fab.SCS_TAP['hole'], 'z') for x in xs]
-    stools += [bx(x - 4.1, 468, web_top - 1, x + 4.1, 469 + t + .1 + 2 * COAT.get('GPU_bracket_tapped_shelf', 0.), SHELF_TOP + 1) for x in shelf_tab_x]
-    stools += [hx(0, CASSETTE_SCREW_Y[1], CASSETTE_SCREW_Z[1], fab.SCS_NUTS['M3']['hole'], 'x')]
-    shelf = cut_all(shelf, stools)
-    notes = ('SCS .074 in CRS GPU bracket shelf, R1.6 bends: rear leg and left end flange. Twenty-one SCS-tapped M3 holes (draw 2.6) on '
-             '20.32 pitch, 5.08 behind the panel face, take the M3 x 5 bracket screws; 1.88 mm thread length. Notches 8.2 wide fit the '
-             '6 mm panel tabs and let the shelf shift +/-1 mm to align with the brackets. One SCS M3 nut on the end flange.')
-    m.sheet('GPU_bracket_tapped_shelf', shelf, 'cassette', 2.0, notes, moving=True, scs_taps=[[x, SHELF_SCREW_Y, SHELF_TOP] for x in xs])
+                                     ('y', (a, SHELF_TOP), (1, -1), dict(span=(470.52, SHELF_REAR), relief=True))], s, sr)
+    coat = 2 * COAT.get('GPU_bracket_tapped_shelf', 0.)
+    stools = [hx(x, SHELF_SCREW_Y, SHELF_TOP, fab.SCS_TAP['hole'], 'z') for x in _AXES]
+    stools += [bx(x - 4.1, 468, web_top - 1, x + 4.1, 469 + t + .1 + coat, SHELF_TOP + 1) for x in shelf_tab_x]
+    stools += [hx(0, y, z, fab.SCS_NUTS['M3']['hole'], 'x').intersect(near)]
+    notes = ('SCS .074 in CRS GPU bracket shelf, R1.6 bends: rear leg and left end flange. Twenty-one SCS-tapped M3 holes (draw 2.6) on 20.32 pitch, '
+             '5.08 behind the panel face, take the M3 x 5 bracket screws. One M3 screw joins its left flange to the panel ear; its right tab sits in the panel return.')
+    name = 'GPU_bracket_tapped_shelf'
+    m.sheet(name, cut_all(shelf, stools), 'cassette', 2.0, notes, moving=True, scs_taps=[[x, SHELF_SCREW_Y, SHELF_TOP] for x in _AXES])
     for q in bracket_screws(m.parts):
-        q['thread_host'] = 'GPU_bracket_tapped_shelf'
+        q['thread_host'] = name
     m.drop(lambda q: q['name'].startswith(('PEM_M3_Full_width_twenty_one_slot', 'left_cassette_rear_', 'right_cassette_rear_')))
-    joints = [('left', CASSETTE_SCREW_Y[0], CASSETTE_SCREW_Z[0], xl + t, p['name']), ('left', CASSETTE_SCREW_Y[1], CASSETTE_SCREW_Z[1], xl + s, 'GPU_bracket_tapped_shelf'),
-              ('right', CASSETTE_SCREW_Y[0], CASSETTE_SCREW_Z[0], xr - t, p['name']), ('right', CASSETTE_SCREW_Y[0], CASSETTE_SCREW_Z[1], xr - t, p['name'])]
-    for side, y, z, xn, host in joints:
-        xw, ax = (0., (1, 0, 0)) if side == 'left' else (W, (-1, 0, 0))
-        nut = f'Cartridge_rear_SCS_nut_M3_{side}_{z:g}'
-        m.nut(nut, (xn, y, z), tuple(-a for a in ax), 'M3', host, moving=True)
-        m.screw(f'{side}_cassette_rear_M3x8_{z:g}', (xw, y, z), ax, 'M3', 8, nut, 'rear_release')
-    return shelf_tab_x
+    m.nut('SCS_M3_nut_bracket_shelf', (a + s, y, z), (-1, 0, 0), 'M3', name, moving=True)
+    m.screw('Bracket_shelf_M3x6', (xl, y, z), (1, 0, 0), 'M3', 6, 'SCS_M3_nut_bracket_shelf', moving=True)
 
 
 # ------------------------------------------------------------------ rear closure
 
 def rear_closure(m):
-    """.074 in flat frame screwed to the body returns, the cable-entry base and the lengthened cap.
+    """.074 in frame with two rearward flanges screwed to the walls, the cable-entry base and the lengthened cap.
 
     The frame is 0.12 thinner than before, so the mesh, washers and entry parts behind it move 0.12 forward.
     """
     s = T074
     shift = FRAME_REAR - 493.5
     old = m.get('Fixed_rear_mesh_frame')
-    frame = cq.Workplane(obj=bx(1.5, FRAME_FRONT, FRAME_BOTTOM, W - 1.5, FRAME_REAR, FRAME_TOP)).edges('|Y').fillet(3).val()
+    xl, xr = 1.8, W - 1.8
+    frame = union([bx(xl, FRAME_FRONT, FRAME_BOTTOM, xr, FRAME_REAR, FRAME_TOP)] + [bx(x, FRAME_FRONT, FRAME_BOTTOM, x + s, FRAME_FRONT + FRAME_RETURN, FRAME_TOP) for x in (xl, xr - s)])
+    for x, d in ((xl, 1), (xr, -1)):
+        frame = fold(frame, [], 'z', (x, FRAME_FRONT), (d, 1), s, R074)
     for xa, xb in ((22, 120), (320, 418)):
         frame = frame.cut(cq.Workplane(obj=bx(xa, FRAME_FRONT - 1, FRAME_BOTTOM + 12, xb, FRAME_REAR + 1, FRAME_TOP - 13)).edges('|Y').fillet(3).val())
     for a, b in ((12, 37), (403, 428)):
         frame = frame.fuse(bx(a, FRAME_FRONT, FRAME_TOP - 19, b, FRAME_REAR, FRAME_TOP)).clean()
     frame = frame.cut(bx(150, FRAME_FRONT - 1, MCIO_NOTCH, 290, FRAME_REAR + 1, FRAME_TOP + 5))
     mesh_fix = {i: [tuple(v) for v in m.get(f'Stock_hex_rear_mesh_{i}')['mounting_holes_xz']] for i in (1, 2)}
-    taps = [p for v in mesh_fix.values() for p in v] + [(x, MCIO_NOTCH - 6) for x in (143, 297)]
+    taps = [(x, MCIO_NOTCH - 6) for x in (143, 297)]
     nuts = [(25, LID_RETENTION_Z), (W - 25, LID_RETENTION_Z)] + [(x, MCIO_CAP_SCREW_Z) for x in (143, 297)]
     tools = [hx(x, FRAME_FRONT, z, fab.SCS_TAP['hole'], 'y') for x, z in taps]
     tools += [hx(x, FRAME_FRONT, z, fab.SCS_NUTS['M3']['hole'], 'y') for x, z in nuts]
-    tools += [hx(x, FRAME_FRONT, z, 3.4, 'y') for x in (REAR_RIVET_X, W - REAR_RIVET_X) for z in REAR_RIVET_Z]
+    tools += [hx(x, FRAME_FRONT, z, 3.3, 'y') for v in mesh_fix.values() for x, z in v]
+    tools += [through_x(FRAME_FRONT + FRAME_TAP_Y, z, fab.SCS_TAP['hole']) for z in REAR_JOINT_Z]
     frame = cut_all(frame, tools)
-    notes = ('Flat SCS .074 in CRS frame, front face Y491.5. Four diameter 3.4 holes at X10 / X430 take M3 x 6 screws into SCS nuts on the body returns. Ten SCS-tapped M3 holes '
-             '(draw 2.6) for mesh clamps and the cable-entry base; four SCS M3 nuts on the front face for the lid retention and cap screws. '
-             'The frame stays installed during cartridge removal.')
-    data = {k: v for k, v in old.items() if k in ('fixed_mesh_frame', 'integral_rivet_mount')}
-    p = m.sheet('Fixed_rear_mesh_frame', frame, 'rear_vent', 2.0, notes, old='Fixed_rear_mesh_frame', **data)
-    p['rivet_holes_xz'] = [(x, z) for x in (REAR_RIVET_X, W - REAR_RIVET_X) for z in REAR_RIVET_Z]
-    p['scs_taps'] = [[x, FRAME_FRONT, z] for x, z in taps]
-    # Screws into SCS nuts on the body returns replace the blind rivets: the nuts project 1.5 inside instead of a 4.6 rivet tail.
+    notes = ('SCS .074 in CRS frame, front face Y491.5, with a 14 mm rearward flange on each side, R1.6 bends. Two SCS-tapped M3 holes per flange take '
+             'screws through the walls; two more take the cable-entry base. Eight diameter 3.3 holes take the mesh rivets; four SCS M3 nuts on the '
+             'front face take the lid retention and cap screws. The frame stays installed during cartridge removal.')
+    m.sheet('Fixed_rear_mesh_frame', frame, 'rear_vent', 2.0, notes, old='Fixed_rear_mesh_frame', fixed_mesh_frame=old.get('fixed_mesh_frame'),
+            scs_taps=[[x, FRAME_FRONT, z] for x, z in taps] + [[x, FRAME_FRONT + FRAME_TAP_Y, z] for x in (xl, xr) for z in REAR_JOINT_Z])
     m.drop(lambda q: q['name'].startswith('Rear_frame_rivet_'))
-    for i, (x, z) in enumerate(p['rivet_holes_xz'], 1):
-        q = m.screw(f'Rear_frame_M3x6_{i}', (x, FRAME_REAR, z), (0, -1, 0), 'M3', 6, f'Rear_frame_SCS_nut_M3_{i}', 'rear_frame_mounts')
-        q['notes'] = 'Head outside the frame; SCS nut on the body return inside. Fit before the cartridge, mesh, lid or cable entry.'
-    # Mesh blanks, washers and screws sit on the thinner frame.
+    for side, x, ax in (('left', 0., (1, 0, 0)), ('right', W, (-1, 0, 0))):
+        for z in REAR_JOINT_Z:
+            m.screw(f'Rear_frame_M3x6_{side}_{z:g}', (x, FRAME_FRONT + FRAME_TAP_Y, z), ax, 'M3', 6, 'Fixed_rear_mesh_frame', 'rear_frame_mounts')
+    # Large-flange rivets hold each mesh blank; set them on the bench before the frame goes on.
     m.drop(lambda q: q['name'].startswith(('Rear_mesh_M3x3_', 'Rear_mesh_M3_large_washer_')))
     for i, fixes in mesh_fix.items():
         mesh = m.get(f'Stock_hex_rear_mesh_{i}')
         # The upper outer notches deepen 2 mm to clear the longer lid tabs.
         mesh['shape'] = mesh['shape'].translate((0, shift, 0)).cut(union([bx(a, FRAME_REAR - 1, FRAME_TOP - 19, b, FRAME_REAR + 2, FRAME_TOP + 2) for a, b in ((12, 37), (403, 428))])).clean()
         mesh['blank_notches_xz'] = [[12. if n[0] < 220 else 403., FRAME_TOP - 19, 25., 24] for n in mesh['blank_notches_xz']]
+        mesh['rivet_holes_xz'], mesh['mounting_holes_xz'] = fixes, []
         for x, z in fixes:
-            yw = FRAME_REAR + .9144
-            m.hardware(f'Rear_mesh_M3_large_washer_{x:g}_{z:g}', cyl(x, yw, z, 4.5, .8, (0, 1, 0)).cut(cyl(x, yw - 1, z, 1.6, 3, (0, 1, 0))),
-                       catalog='91116A120', specification='M3 large washer, 9 OD x 0.8 nominal')
-            m.screw(f'Rear_mesh_M3x3_{x:g}_{z:g}', (x, yw + .8, z), (0, -1, 0), 'M3', 3, 'Fixed_rear_mesh_frame')
+            m.rivet(f'Rear_mesh_rivet_{x:g}_{z:g}', (x, FRAME_REAR + .9144, z), (0, -1, 0), .9144 + s, LARGE_FLANGE_RIVET, 'rear_frame_mounts')
     # Cable entry: base on the frame, cap web on the base, 8.5 mm cap flange.
     base_y = FRAME_REAR
     top = ENTRY_TOP
@@ -823,21 +737,11 @@ def finish_for(name, finish):
     return 'powder_coat' if finish == 'powder_coat' else 'g90'
 
 
-def cover_frame(m):
-    """Front-cover frame: diameter 4.5 mounting holes absorb the cover-to-carrier position stack."""
-    p = m.get('Front_full_face_mesh_clamping_frame')
-    mesh = m.get('Stock_hex_perforated_mesh_cut_to_size')
-    b = bounds(p['shape'])
-    shape = cut_all(p['shape'], [cyl(x, b[1] - 1, z, 2.25, 4, (0, 1, 0)) for x, z in mesh['mounting_holes_xz']])
-    notes = p['notes'] + ' SendCutSend build: five mounting holes diameter 4.5 for the cover position stack and coating; large washers bridge them.'
-    m.sheet(p['name'], shape, p['group'], 1.5, notes, old=p['name'], rivet_holes_xz=p['rivet_holes_xz'])
-
-
 def apply(parts, report, finish='recommended'):
     """Rebuild the module for SendCutSend; returns the report section."""
     m = Module(parts, report)
     COAT.clear()
-    for name in ('Upper_bank_toe_receiver_1', PANEL, 'GPU_bracket_tapped_shelf'):
+    for name in ('GPU_bracket_tapped_shelf',):
         COAT[name] = fab.DESIGN_COATING_PER_FACE_MM if finish_for(name, finish) == 'powder_coat' else 0.
     _AXES[:] = screw_axes_x(parts)
     assert len(_AXES) == 21
@@ -845,20 +749,17 @@ def apply(parts, report, finish='recommended'):
     u_body(m)
     lid(m)
     intake = next(p['name'] for p in parts if p['name'].startswith('Upper_module_front_carrier_'))[len('Upper_module_front_carrier_'):]
-    front_carrier(m, intake)
-    rack_ears(m)
+    plate, rows = front_plate(m, intake)
+    corner_angles(m, plate)
+    front_cover(m, plate)
     rear_sill(m)
-    adapter(m)
-    bearing_frame(m, handhold_x)
+    side_angles(m)
     restraint_angles(m)
     crossbar(m)
     tray(m, handhold_x)
     handhold_hardware(m, handhold_x)
-    stiffeners(m)
-    teeth = toe_comb(m)
-    rear_panel(m, teeth)
+    rear_panel(m)
     rear_closure(m)
-    cover_frame(m)
     for p in parts:
         assert p.get('catalog') not in ('95185A530', '95185A590'), ('Unconverted catalog press nut', p['name'])
     threads = []
@@ -866,28 +767,28 @@ def apply(parts, report, finish='recommended'):
         if p.get('scs_installed'):
             b = bounds(p['shape'])
             threads.append(dict(host=p['thread_host'], centre=[round((b[k] + b[k + 3]) / 2, 3) for k in range(3)], thread=p['specification'][:2],
-                                status='SCS-installed self-clinching nut', catalog=p['catalog']))
+                                status='SCS-installed self-clinching hardware', catalog=p['catalog']))
         for c in p.get('scs_taps', []):
             threads.append(dict(host=p['name'], centre=c, thread='M3', status='SCS-tapped hole, drawn 2.6', catalog=''))
     report['panel_threads'] = threads
     report['fixed_rear_closure'].update(
         rear_frame_inner_y_mm=FRAME_FRONT, frame_thickness_mm=T074, rivet_holes_xz_mm=None, rivet_catalog=None, grip_stack_mm=None,
-        attachment='Four M3 x 6 screws through the frame into SCS nuts on integral body returns',
-        screw_holes_xz_mm=m.get('Fixed_rear_mesh_frame')['rivet_holes_xz'], hole_diameter_mm=3.4,
-        return_inside_radius_mm=R059, return_width_mm=RETURN_WIDTH, rear_return_tangent_y_mm=round(FRAME_FRONT - R059 - T059, 3),
-        rivet_tail_front_y_mm=None, inside_nut_front_y_mm=round(FRAME_FRONT - T059 - fab.SCS_NUTS['M3']['height'], 3),
-        screw_tip_front_y_mm=round(FRAME_REAR - 6, 3),
-        cartridge_rear_y_mm=dict(side_returns=CARTRIDGE_REAR, shelf=SHELF_REAR, middle=483.0), lid_rear_y_mm=round(FRAME_REAR + T059, 3),
-        lid_retention='Two M3 x 5 screws through 3.4 x 8.4 tab slots into SCS nuts on the frame front face',
-        installation='Screw the frame to the body-return nuts before installing the cartridge, mesh, lid or cable entry.')
+        attachment='Four M3 x 6 screws through the walls into SCS-tapped holes in the frame flanges', hole_diameter_mm=4.5,
+        wall_screws_yz_mm=[[FRAME_FRONT + FRAME_TAP_Y, z] for z in REAR_JOINT_Z], return_inside_radius_mm=R074, return_width_mm=FRAME_RETURN,
+        rear_return_tangent_y_mm=None, rivet_tail_front_y_mm=FRAME_FRONT - 3., cartridge_rear_y_mm=dict(side_returns=CARTRIDGE_REAR, shelf=SHELF_REAR),
+        lid_rear_y_mm=round(FRAME_REAR + T059, 3), lid_retention='Two M3 x 6 screws through 3.4 x 10.7 tab slots into SCS nuts on the frame front face',
+        installation='Rivet the mesh to the frame on a bench, then screw the frame between the walls before installing the cartridge, lid or cable entry.')
+    report['front_carrier_side_joints'] = dict(attachment='Front corner angles', wall_screws_yz_mm=[[CORNER_WALL_Y, z] for z in CORNER_WALL_Z],
+                                               plate_screws_xz_mm=[[x, z] for x in (CORNER_SCREW_X, W - CORNER_SCREW_X) for z in CORNER_SCREW_Z])
+    report['fan_axes_xz_mm'] = [dict(size=row['size'], x=list(row['xs']), z=row['z']) for row in rows]
+    report['service_crossbar']['removal'] = ('Remove lid, four crossbar top screws and crossbar; disconnect all cartridge harnesses; release two front M4 hold-downs '
+                                             'and four rear M4 sill screws; lift 1 mm, shift rearward 0.8 mm and lift vertically. The rear closure stays installed.')
     finishes = {}
     for name in m.changed:
         q = next((q for q in parts if q['name'] == name), None)
         if q is not None and q['role'] == 'fabricated':
             q['scs_finish'] = finishes[name] = finish_for(name, finish)
-    report['front'].update(carrier_thickness_mm=T074, cover_nuts='SCS M3 nuts on the carrier rear face')
     return dict(profile='sendcutsend', finish=finish, rebuilt_parts=sorted(set(m.changed)), part_finishes=finishes,
                 design_coating_allowance_mm={k: v for k, v in COAT.items()},
                 gauges={k: v['gauge'] for k, v in fab.SCS_GAUGES.items()}, design_coating_per_face_mm=fab.DESIGN_COATING_PER_FACE_MM,
-                gaps_mm=dict(insert_to_wall=INSERT_GAP, lid_return_to_wall=LID_GAP, cartridge_return_to_wall=CARTRIDGE_RETURN_GAP),
-                side_joint_z_mm=list(SIDE_JOINT_Z), lid_guide_y_mm=list(LID_PIN_Y), crossbar_y_mm=list(CROSSBAR_Y))
+                gaps_mm=dict(lid_return_to_wall=LID_GAP), lid_guide_y_mm=list(LID_PIN_Y), crossbar_y_mm=list(CROSSBAR_Y))

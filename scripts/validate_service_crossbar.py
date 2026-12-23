@@ -64,12 +64,16 @@ def run(folder):
     cartridge=[p for p in active if p['moving']]
     rear_fixed=[p for p in fixed if p['group'] in ('rear_vent','rear_mesh','rear_frame_mounts','lid_guides','external_entry','entry_fasteners','brush','shell') or p['name'].startswith(('Rear_frame_','Rear_mesh_','Rear_angle_'))]
     sweep_hits=[]
+    # Bounding prisms contain every point on a continuous vertical lift. Each part is split ahead of the rear
+    # closure first, so a low front feature does not stand in for the rear edge.
     for p in cartridge:
-        b=bounds(p['shape'])
-        # The bounding prism contains every point on a continuous vertical lift.
-        sweep=cq.Solid.makeBox(b[3]-b[0],b[4]-b[1],b[5]-b[2]+300,cq.Vector(*b[:3]))
-        for q in rear_fixed:
-            if overlap(sweep,q['shape'])>.01:sweep_hits.append([p['name'],q['name']])
+        for lo,hi in ((-1e3,440.),(440.,1e3)):
+            b=bounds(p['shape'])
+            if b[1]>=hi or b[4]<=lo:continue
+            if b[1]<lo or b[4]>hi:b=bounds(p['shape'].intersect(cq.Solid.makeBox(1e3,hi-lo,1e3,cq.Vector(-200,lo,-200))))
+            sweep=cq.Solid.makeBox(b[3]-b[0],b[4]-b[1],b[5]-b[2]+300,cq.Vector(*b[:3]))
+            for q in rear_fixed:
+                if overlap(sweep,q['shape'])>.01:sweep_hits.append([p['name'],q['name']])
     checks['continuous_rear_clearance']=dict(lift_mm=300,method='Conservative swept bounding prisms against retained rear parts, guides and fasteners',collisions=sweep_hits)
     for label,moving in [('GPU extraction',cards),('cartridge extraction',cartridge)]:
         obstacles=([p for p in structural if p['group'] not in removable and p['group']!='brackets'] if label=='GPU extraction' else fixed)

@@ -26,7 +26,6 @@ def save_parts(parts,out):
  out=Path(out);serial=[]
  for p in parts:
   q=p.copy();q.pop('pieces',None);buf=io.BytesIO();q.pop('shape').exportBrep(buf);q['brep']=buf.getvalue();serial.append(q)
-  if exports and p['role']=='fabricated' and '_guide_strip_' in p['name']:cq.exporters.export(p['shape'],str(out/'formed_parts'/(p['name']+'.step')))
  (out/'parts.brep.pickle').write_bytes(pickle.dumps(serial));neutral_headers(out)
 def seed_folder(name,keep):
  return a.out/name if keep in selected else a.out/f'.seed-{name}-{os.getpid()}'

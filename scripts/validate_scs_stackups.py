@@ -8,7 +8,7 @@ bend-to-edge, nut hole), a fastener clearance, the maximum powder-coat
 thickness on each coated face of the parts actually ordered with powder coat,
 or a supplier value that the pre-order measurement checklist must confirm.
 A fit passes when its worst-case clearance stays positive, or when the
-listed adjustment (slot, float or shim range) covers the worst-case offset.
+listed adjustment covers the worst-case offset.
 Sources: sendcutsend.com/faq/what-is-your-cut-tolerance (cut),
 sendcutsend.com/guidelines/bending (bend angle, bend-to-edge),
 sendcutsend.com/guidelines/hardware (nut holes) and
@@ -71,64 +71,49 @@ def run(folder):
     assert fab.from_report(report) == 'sendcutsend', 'SendCutSend module package required'
     s = Stack(parts)
     c = s.coat
-    cart = [p for p in parts if p['moving'] and p['role'] != 'clearance' and p['group'] not in ('fasteners', 'board_alternatives')]
-    returns_rear = s.b(scs.PANEL)[4]
-    shelf_rear = s.b('GPU_bracket_tapped_shelf')[4]
-    frame_front = s.b('Fixed_rear_mesh_frame')[1]
-    nut_front = min(s.b(n)[1] for n in s.parts if n.startswith('Rear_frame_SCS_nut_M3_'))
-    tip_front = min(s.b(n)[1] for n in s.parts if n.startswith('Rear_frame_M3x6_'))
-    # Cartridge Y location: hold-downs in slotted tray holes on bearing-frame nuts; the panel on its side screws.
-    y_chain = [('U-body wall hole positions (cut, part > 12 in)', CUT_L), ('wall-hole clearance, M3 in 3.4', .2),
-               ('panel return nut hole to return end (cut)', CUT_S)]
-    frame_chain = [('U-body return bend to frame face (bend-to-edge)', BEND), ('U-body return length (cut)', CUT_L)]
+    body, tray_name, plate = 'Upper_module_U_body_with_cable_passages', 'GPU_tray_two_side_bends', next(n for n in s.parts if n.startswith('Upper_module_front_carrier_'))
+    shelf, frame, cover = 'GPU_bracket_tapped_shelf', 'Fixed_rear_mesh_frame', 'Front_full_face_mesh_clamping_frame'
+    returns_rear, shelf_rear, frame_front = s.b(scs.PANEL)[4], s.b(shelf)[4], s.b(frame)[1]
+    tail_front = min(s.b(n)[1] for n in s.parts if n.startswith('Rear_mesh_rivet_'))
+    # Cartridge fore-aft position: panel clamped to the rear sill, sill riveted to the floor.
+    sill_y = [('sill rivet holes (cut)', CUT_L), ('rivet 3.2 in 3.3', .05), ('sill bend to web face (bend-to-edge)', BEND)]
+    frame_y = [('wall hole position (cut)', CUT_L), ('wall hole 4.5 on M3', .75), ('frame flange tap from its bend (bend-to-edge)', BEND)]
     s.fit('Cartridge side returns to rear frame (Y, vertical lift)', frame_front - returns_rear,
-          y_chain + frame_chain + [('panel return flange length (bend-to-edge)', BEND), ('coating, frame front face', c('Fixed_rear_mesh_frame')),
-                                   ('coating, panel return end', c(scs.PANEL))])
-    s.fit('Tapped shelf rear leg to rear frame (Y)', frame_front - shelf_rear,
-          y_chain + frame_chain + [('shelf notch to panel tab (cut)', CUT_S), ('shelf rear-leg bend (bend-to-edge)', BEND),
-                                   ('coating, shelf', c('GPU_bracket_tapped_shelf')), ('coating, frame', c('Fixed_rear_mesh_frame'))])
-    s.fit('Rear-frame nut bodies to cartridge (Y)', nut_front - returns_rear,
-          y_chain + frame_chain + [('panel return flange length (bend-to-edge)', BEND), ('nut seating, hole +0.08', fab.TOLERANCES['hardware_hole_plus_mm'])],
-          note='The four screws replace the original blind rivets, whose 4.6 mm tails left 0.4 mm at worst.')
-    s.fit('Rear-frame screw tips to shelf plate (Y, where X overlaps)', tip_front - shelf_rear,
-          y_chain + frame_chain + [('shelf position', CUT_S + BEND)])
-    # Toe comb: segments float in X; the stack is the residual on one notch after self-centering.
-    comb = 'Upper_bank_toe_receiver_1'
-    allowance = report['fabricator'].get('design_coating_allowance_mm', {})
-    lateral = (10.79 + 2 * allowance.get(comb, 0.) - 2 * c(comb) - 10.19) / 2
-    s.fit('Toe comb lateral clearance per side (0.6 total nominal)', lateral,
-          [('notch position on a segment under 12 in (cut)', CUT_S), ('notch width / 2 (cut)', CUT_S / 2),
-           ('bracket toe position on the card (PCIe CEM; measure)', .1)],
-          adjustment=dict(type='self-aligning segment', range_mm=1.0, detail='Each 141 mm segment slides +/-1 in its 7 mm panel slots and 12 mm tray slots, so the segment offset is removed.'),
-          need=0., unverified=('GPU bracket toe width and position',))
-    fore_aft = 1.3 + 2 * allowance.get(comb, 0.) - c(comb) - c(scs.PANEL) - .86
-    s.fit('Toe comb fore-aft clearance (0.44 nominal)', fore_aft,
-          [('notch depth (cut)', CUT_S), ('bracket toe thickness (measure)', .05)], unverified=('GPU bracket toe thickness',),
-          note='Segment teeth bear on the panel face; the tray slots are 0.5 oversize in Y so they do not set the comb position.')
-    # GPU bracket screws: shelf floats +/-1.5 in X on the panel tabs; bracket screw notch 4.42 on an M3 screw.
+          sill_y + frame_y + [('panel return length (bend-to-edge)', BEND), ('coating, frame and panel', c(frame) + c(scs.PANEL))])
+    s.fit('Rear-mesh rivet tails to cartridge returns (Y, vertical lift)', tail_front - returns_rear, sill_y + frame_y + [('panel return length (bend-to-edge)', BEND)])
+    s.fit('Shelf rear leg to rear frame (Y)', frame_front - shelf_rear, sill_y + frame_y + [('shelf rear-leg bend (bend-to-edge)', BEND), ('coating', c(shelf) + c(frame))])
+    # Card position. The print is made and positioned last, from the assembled steel and the measured board.
+    s.fit('Bracket shelf height to seated cards (Z)', 0.,
+          [('bracket flange height on the card (PCIe CEM)', .25), ('print height', .2), ('measurement for the print', .1),
+           ('tray height: angle nuts to top face (bend-to-edge)', BEND), ('angle wall holes (cut) and 3.4 on M3', CUT_S + .2), ('sill nut height (bend-to-edge)', BEND)],
+          adjustment=dict(type='panel slots', range_mm=2., detail='Panel and shelf slide together on 7 mm tray slots and 8 mm sill slots. Seat the cards, press the shelf onto the brackets, then tighten.'))
     s.fit('Shelf tap to GPU bracket screw notch (X, per bracket)', (4.42 - 3.) / 2,
-          [('tap position on the shelf (cut, part > 12 in)', CUT_L), ('socket pitch on the backplane (measure)', .1), ('bracket notch on the card (measure)', .1)],
-          adjustment=dict(type='shelf float', range_mm=1.0, detail='Shelf notches 8.2 wide on 6 mm panel tabs: slide the shelf to the bracket pattern, then fit the screws.'),
-          unverified=('Miwin socket positions', 'GPU bracket screw-notch position'))
+          [('tap position on the shelf (cut, part > 12 in)', CUT_L), ('socket pitch on the backplane (measure)', .1), ('bracket notch on the card (measure)', .1),
+           ('shelf flange and panel ear (bend-to-edge)', 2 * BEND)],
+          adjustment=dict(type='print position', range_mm=.75, detail='The print moves +/-0.75 on its 4.5 mm holes before it is tightened.'), unverified=('Miwin socket positions', 'GPU bracket screw-notch position'))
+    s.fit('Tray toe notch to GPU bracket toe (X, per side)', (scs.TOE_NOTCH - 10.19) / 2,
+          [('notch position on the tray (cut, part > 12 in)', CUT_L), ('notch width / 2 (cut)', CUT_S / 2), ('toe position on the card (PCIe CEM)', .25), ('socket position (measure)', .1),
+           ('print left off nominal to suit the shelf', .75)], unverified=('GPU bracket toe width and position',))
     s.fit('Rear apertures to GPU bracket I/O openings (X, per side)', (15. - 12.06) / 2,
-          [('aperture position on the panel (cut, part > 12 in)', CUT_L), ('panel position on its side screws', .2 + CUT_L), ('socket position on the backplane (measure)', .1),
-           ('backplane on adapter spacers, M3 in 3.2', .1), ('printed adapter on tray, M3 in 3.4', .2), ('bracket on the card (measure)', .1)],
-          adjustment=dict(type='cartridge X shift', range_mm=1.5, detail='Slotted tray hold-down holes let the cartridge move +/-1.5 to center the brackets before tightening.'),
-          unverified=('Miwin socket and mounting-hole positions', 'GPU bracket I/O opening'))
-    # Inserts between the walls: worst case must not interfere; the remaining gap is shimmed.
-    wall_bend = 2 * BEND / 2   # each wall's floor bend relative to the other, per side
-    for name, part, gap, h, d, shims in (
-            ('Bearing frame side flange to wall', 'Cartridge_bearing_frame', scs.INSERT_GAP, 10.2, 10., True),
-            ('Fan carrier return to wall', next(n for n in s.parts if n.startswith('Upper_module_front_carrier_')), scs.INSERT_GAP, 3.5, 20., True),
-            ('Lid return to wall at the guide screws', 'Upper_module_lid_with_rear_tabs', scs.LID_GAP, 10., 10., False),
-            ('Cartridge rear-panel return to wall', scs.PANEL, scs.CARTRIDGE_RETURN_GAP, 30., 16., False)):
-        contributors = [('U-body bend position, per side (bend-to-bend / 2)', wall_bend), ('wall angle at the joint height (1 deg)', angle(h)),
-                        ('part bend position, per side (bend-to-bend / 2)', BEND), ('flange angle at the joint (1 deg)', angle(d)),
-                        ('coating, wall', c('Upper_module_U_body_with_cable_passages')), ('coating, part', c(part))]
-        row = s.fit(name + ' (X, per side, no interference)', gap, contributors)
-        if shims:
-            row['adjustment'] = dict(type='shim washers', range_mm=round(gap + row['worst_case_sum_mm'], 3),
-                                     detail='Fit 0.5 mm M3 washers (90965A130) between wall and flange where the measured gap exceeds 0.5 mm.')
+          [('aperture position on the panel (cut, part > 12 in)', CUT_L), ('socket position on the backplane (measure)', .1), ('bracket on the card (measure)', .1),
+           ('print left off nominal to suit the shelf', .75)], unverified=('Miwin socket and mounting-hole positions', 'GPU bracket I/O opening'))
+    # Screw joints. A free-floating part removes the common offset; the pitch error remains.
+    s.fit('Rear panel slot to tray tap (X)', (4. - 3.) / 2, [('tap pitch on the tray (cut, part > 12 in), after centering', CUT_L / 2), ('slot pitch on the panel, after centering', CUT_L / 2), ('coating in the slot', c(scs.PANEL))])
+    s.fit('Rear panel slot to sill nut (X)', (5.5 - 4.) / 2, [('nut position on the sill (cut)', CUT_L), ('slot position on the panel (cut)', CUT_L), ('nut hole +0.08', T['hardware_hole_plus_mm']), ('coating in the slot', c(scs.PANEL))])
+    s.fit('Tray hold-down slot to side-angle nut (X, per side)', (6. - 4.) / 2, [('wall position (bend-to-bend / 2)', BEND), ('angle nut from its bend (bend-to-edge)', BEND), ('tray slot pitch / 2 (cut)', CUT_L / 2)])
+    s.fit('Shelf tab in the panel return slot (Z, below the tab)', .6, [('slot height against the web top (cut, part > 12 in)', CUT_L), ('coating', c(shelf) + c(scs.PANEL))])
+    s.fit('Front plate slot to corner-angle tap (X)', (6.4 - 3.) / 2, [('wall position (bend-to-bend / 2)', BEND), ('wall angle at the lower screws (1 deg)', angle(15.)), ('angle tap from its bend (bend-to-edge)', BEND), ('slot pitch on the plate / 2', CUT_L / 2), ('coating', c(plate) + c(body))],
+          note='Higher up, the walls flex to the plate at about 2 N/mm.')
+    s.fit('Front plate slot to corner-angle tap (Z)', .2 + .2, [('tap pitch on the angle (cut)', CUT_S), ('slot pitch on the plate (cut)', CUT_L)], note='The plate floats in Z; each angle also floats 0.2 on its wall screws.')
+    s.fit('Rear frame tap to wall hole (Z)', (4.5 - 3.) / 2, [('wall hole pitch (cut)', CUT_S), ('frame tap pitch (cut)', CUT_S), ('left to right wall height / 2 (bend-to-edge)', BEND)])
+    s.fit('Rear frame flange to wall (X, per side)', .3, [('wall position (bend-to-bend / 2)', BEND), ('frame width (bend-to-bend / 2)', BEND), ('coating', c(frame) + c(body))],
+          adjustment=dict(type='wall flex', range_mm=1., detail='The walls here are 150 to 215 mm above the floor and yield about 1 mm per 2 N; the screws close or open the gap.'))
+    s.fit('Lid front edge to front plate (Y)', s.b('Upper_module_lid_with_rear_tabs')[1] - s.b(plate)[4],
+          [('lid length (bend-to-edge)', BEND), ('frame position on the walls (cut)', CUT_L), ('frame flange tap (bend-to-edge)', BEND), ('corner angle on the wall (cut) and 3.4 on M3', CUT_L + .2), ('corner angle bend (bend-to-edge)', BEND), ('coating', c(plate) + c('Upper_module_lid_with_rear_tabs'))],
+          note='Push the rear frame fully rearward in its 4.5 mm holes before tightening.')
+    contributors = [('U-body bend position, per side (bend-to-bend / 2)', BEND), ('wall angle at the guide screws (1 deg)', angle(10.)), ('lid bend position, per side', BEND),
+                    ('lid return angle at the guide screws (1 deg)', angle(10.)), ('coating', c(body) + c('Upper_module_lid_with_rear_tabs'))]
+    s.fit('Lid return to wall at the guide screws (X, per side, no interference)', scs.LID_GAP, contributors)
     # Lid height: the lid hangs on its guide screws; parts behind it must stay below its underside while it slides.
     lid_low = [('guide-screw hole Z in the wall (cut + floor bend)', CUT_L + BEND), ('L-slot Z in the lid return (cut + lid bend)', CUT_L + BEND),
                ('slot 3.4 on a 3.0 screw', .2), ('coating, lid', c('Upper_module_lid_with_rear_tabs'))]
@@ -149,8 +134,8 @@ def run(folder):
     # Crossbar and ledges.
     s.fit('Crossbar top slot to ledge nut (X along the bar)', 2.5,
           [('bar length / slot positions (cut, part > 12 in)', CUT_L), ('ledge nut from ledge bend (bend-to-edge)', BEND),
-           ('U-body wall spacing at the crossbar, held by the shimmed fan carrier (per side)', BEND + .25), ('ledge flange angle at the wall nuts', angle(20.))],
-          note='Slots 4.5 x 9.5 give +/-2.5 along the bar; the M4 screw has 0.25 radial clearance across it. The fan carrier, the lid returns and the '
+           ('U-body wall spacing at the crossbar, held by the front plate (per side)', BEND + .25), ('ledge flange angle at the wall nuts', angle(20.))],
+          note='Slots 4.5 x 9.5 give +/-2.5 along the bar; the M4 screw has 0.25 radial clearance across it. The front plate, the lid returns and the '
                'crossbar itself hold the wall tops, so the free-wall bend angle does not apply here.')
     s.fit('Ledge nut to crossbar slot (Y across the bar)', .25,
           [('ledge Y on its wall screws (slots)', 0.), ('crossbar hole Y from its leg bends', BEND)],
@@ -158,19 +143,10 @@ def run(folder):
     s.fit('Crossbar legs straddling a ledge (Y, per side)', 1.8,
           [('crossbar leg bends, per side', BEND), ('leg angle at 17 mm', angle(17.)), ('ledge width (cut)', CUT_S), ('coating, bar and ledge', c('Removable_chassis_crossbar') + c('Crossbar_side_ledge_left'))],
           note='The ledge is centered between the legs when its wall screws are tightened.')
-    # Rack ears and the front cover.
-    s.fit('Rack-ear slot to EIA rail hole (X, per ear)', .45,
-          [('U-body outer width at the ears, per side', BEND), ('ear bend to slot (bend-to-edge)', BEND), ('coating, ear and wall', c('Screw_mounted_rack_ear_left') + c('Upper_module_U_body_with_cable_passages'))],
-          adjustment=dict(type='ear slot and cage-nut float', range_mm=round(.45 + 1.0, 3), detail='Slots give -0.45 / +0.7; M6 cage nuts float about +/-1 in 9.5 mm square holes (verify on the rack).'),
-          unverified=('rack rail hole spacing and cage-nut float',))
-    s.fit('Front-cover frame hole to carrier nut (radial)', (4.5 - 3.) / 2,
-          [('frame hole position (cut, part > 12 in)', CUT_L), ('carrier nut position (cut, part > 12 in)', CUT_L), ('nut hole +0.08', T['hardware_hole_plus_mm']),
-           ('coating in the frame hole', c('Front_full_face_mesh_clamping_frame'))])
-    # OEM adapter.
-    s.fit('Adapter return to OEM wall (X, per side)', 1.,
-          [('adapter bend position, per side', BEND), ('return angle at 16 mm', angle(16.)), ('coating, adapter', c('Replacement_lid_adapter_with_undrilled_OEM_side_returns'))],
-          adjustment=dict(type='drill on assembly', range_mm=0., detail='Measure the RM53-502 inner wall span before ordering; the returns are transfer-drilled on assembly.'),
-          unverified=('RM53-502 inner wall span (needs at least 435.6 mm)',))
+    # Rack face and front cover.
+    s.fit('Rack slot to EIA rail hole (X, per side)', (9.5 - 6.) / 2, [('slot position on the plate (cut, part > 12 in)', CUT_L), ('coating in the slot', c(plate)), ('EIA rail hole spacing, per side (measure)', .8)], unverified=('rack rail hole spacing',))
+    s.fit('Front-cover frame hole to standoff (radial)', (5.5 - 4.) / 2,
+          [('frame hole position (cut, part > 12 in)', CUT_L), ('standoff position (cut, part > 12 in)', CUT_L), ('standoff hole +0.08', T['hardware_hole_plus_mm']), ('coating in the frame hole', c(cover))])
     passed = all(r['passed'] for r in s.rows)
     result = dict(configuration=folder.name, finish=report['fabricator']['finish'],
                   tolerances=dict(cut_parts_under_12in_mm=CUT_S, cut_parts_over_12in_mm=CUT_L, bend_angle_deg=T['bend_angle_deg'],

@@ -42,7 +42,7 @@ def run(folder, report_only=False):
                   failed_parts=[r['part'] for r in failed], passed=not failed,
                   rules='Gauge and SCS bend radius; one continuous formed sheet; minimum flange and flange contact; channel base at least twice '
                         'the flange; features 6 mm (.048-.074 in) or 8 mm (.104-.119 in) from bend centerlines; SCS nut edge, bend and spacing '
-                        'distances and 1 in part width; SCS M3 taps in .059 in and thicker, 4.5 mm from edges, in parts at least 1 x 1.5 in; '
+                        'distances and 1 in part width; SCS M3 taps in .059 in and thicker, 1.86 mm from edges, in parts at least 1 x 1.5 in; '
                         'no formed threads or welds; the ordered finish is available. Cautions count as failures.',
                   scope='Geometric process rules. Fits and tolerance stacks are in scs-stackups.json.')
     (folder / 'sendcutsend-checks.json').write_text(json.dumps(result, indent=2))

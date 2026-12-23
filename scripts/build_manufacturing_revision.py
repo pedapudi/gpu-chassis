@@ -1,10 +1,10 @@
 """Build compact manufacturing deliverables from the analytic baseline rebuild.
 
-Usage: python scripts/build_manufacturing_revision.py BASELINE OUTPUT [VARIANT ...] [--fabricator NAME] [--finish NAME]
+Usage: python scripts/build_manufacturing_revision.py BASELINE OUTPUT [VARIANT ...] [--finish recommended|powder_coat|g90]
 
-The default fabricator, `original`, is the design as drawn. `--fabricator
-sendcutsend` rebuilds the 5U module variants for SendCutSend after the
-original revision (cad_source/sendcutsend.py); the 9U variants are unchanged.
+The shared passes run first. Then cad_source/sendcutsend.py rebuilds the 5U
+module for SendCutSend, and cad_source/nine_u_joints.py finishes the 9U.
+`--finish` selects the SendCutSend finish of the module parts.
 """
 import csv
 import io
@@ -34,7 +34,7 @@ from riveted_front_cover import apply as riveted_front_cover
 from riveted_rear_frame import apply as riveted_rear_frame
 
 
-def export(parts, report, output, fabricator='original', finish='recommended'):
+def export(parts, report, output, finish='recommended'):
     front_clearance(parts,report)
     riveted_front_cover(parts,report)
     custom_support_interface(parts,report['service_crossbar'])
@@ -53,10 +53,13 @@ def export(parts, report, output, fabricator='original', finish='recommended'):
     report['panel_threads']=[r for r in report['panel_threads'] if r['host'] in retained_names]
     assign(parts)
     round_rack_ears(parts)
-    if fabricator == 'sendcutsend' and report['configuration'].startswith('modular'):
+    if report['configuration'].startswith('modular'):
         import sendcutsend
         report['fabricator'] = sendcutsend.apply(parts, report, finish)
-        assign(parts)
+    else:
+        import nine_u_joints
+        nine_u_joints.apply(parts, report)
+    assign(parts)
     output.mkdir(parents=True,exist_ok=True)
     save(parts,output)
     (output/'manufacturing-changes.json').write_text(json.dumps(report,indent=2))
@@ -134,20 +137,18 @@ def export(parts, report, output, fabricator='original', finish='recommended'):
 
 
 def main():
-    args=sys.argv[1:];options={}
-    for key in ('--fabricator','--finish'):
-        if key in args:
-            i=args.index(key);options[key[2:]]=args[i+1];del args[i:i+2]
-    fabricator=options.get('fabricator','original');finish=options.get('finish','recommended')
-    from fabricator import PROFILES,FINISHES
-    assert fabricator in PROFILES and finish in FINISHES,(fabricator,finish)
+    from fabricator import FINISHES
+    args=sys.argv[1:];finish='recommended'
+    if '--finish' in args:
+        i=args.index('--finish');finish=args[i+1];del args[i:i+2]
+    assert finish in FINISHES,finish
     baseline,out=map(Path,args[0:2]);variants=args[2:] or VARIANTS
     for variant in variants:
         print('Revising',variant,flush=True)
         parts=load(baseline/variant)
         report=revise(parts,variant.startswith('modular'))
         report['configuration']=variant
-        export(parts,report,out/variant,fabricator,finish)
+        export(parts,report,out/variant,finish)
         print('Exported',variant,report['part_STEP_count'],'chassis parts',flush=True)
 
 

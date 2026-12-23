@@ -1,4 +1,4 @@
-"""Adjustable PCB support and serviceable cable-entry hardware; all lengths in mm."""
+"""Fastener envelopes and serviceable cable-entry hardware; all lengths in mm."""
 import cadquery as cq
 import math
 V=cq.Vector
@@ -24,6 +24,18 @@ def screw(point,axis,thread,length):
     shape=union([cyl(0,0,0,d/2,length),cyl(0,0,-head_h,head_d/2,head_h)])
     return orient(shape,point,axis)
 
+def flat_screw(point,axis,length=10):
+    """M4 countersunk screw, ISO 7046-1 head envelope (8.4 x 90 degrees), seated 0.2 below the sheet face at `point`.
+
+    Length counts from the sheet face, so the outside of the joint stays flush.
+    """
+    shape=union([cyl(0,0,.2,2,length-.2),cq.Solid.makeCone(4.2,2,2.2,V(0,0,.2))])
+    return orient(shape,point,axis)
+
+def countersink(point,axis):
+    """Clearance hole and 8.8 mm x 90 degree countersink for `flat_screw`."""
+    return orient(union([cq.Solid.makeCone(4.4,2.25,2.15),cyl(0,0,0,2.25,8)]),point,axis)
+
 def fan_screw(point,axis,length=10):
     """Common M5 x 10 mm self-tapping case-fan screw; thread envelope only.
 
@@ -46,43 +58,6 @@ def slot(x,y,z,length,width,height,axis='x'):
     r=width/2
     if axis=='x':return union([box(x+r,y-r,z,length-width,width,height),cyl(x+r,y,z,r,height),cyl(x+length-r,y,z,r,height)])
     return union([box(x-r,y+r,z,width,length-width,height),cyl(x,y+r,z,r,height),cyl(x,y+length-r,z,r,height)])
-
-def supports(add,rows,points,board_z=18,female=False):
-    """Crossbars translate in Y; captive M3 standoffs translate in X along each crossbar."""
-    assert all(166.25<=y<=395.75 for y in rows)
-    assert all(32<=x<=408 and y in rows for x,y in points)
-    assert abs(board_z-18)<1e-8, "Catalog 8 mm standoff requires a PCB underside at Z=18"
-    for x in (20,420):
-        rail=box(x-8,150,6,16,260,2)
-        rail=cut(rail,[slot(x,164,5,234,4.5,4,'y'),cyl(x,155,5,2.25,4),cyl(x,405,5,2.25,4)])
-        # Each rail end screws into an M4 thread in a boss formed in the GPU tray.
-        for y in (155,405):
-            add(f'Rail_M4x6_screw_{x}_{y}',screw((x,y,8),(0,0,-1),'M4',6),'fasteners','#647783')
-        add(f'Longitudinal_mount_rail_{x}',rail,'mounts','#9aaeba')
-        # Two welded sheet strips restrain standard square nuts while allowing Y adjustment.
-        for sx in (x-4.8,x+3.6):
-            add(f'Rail_square_nut_guide_strip_{x}_{sx}',box(sx,166,2.2,1.2,228,3.8),'mounts','#9aaeba')
-    for y in rows:
-        cross=box(12,y-7,8,416,14,2)
-        cross=cut(cross,[slot(29,y,7,382,3.5,4),cyl(20,y,7,2.25,4),cyl(420,y,7,2.25,4)])
-        add(f'Sliding_crossbar_Y_{y}',cross,'mounts','#bcc8cd')
-        for x in (20,420):
-            add(f'Crossbar_DIN562_M4_square_nut_{x}_{y}',box(x-3.5,y-3.5,3.8,7,7,2.2).cut(cyl(x,y,3,2,4)),'fasteners','#b39a61')
-            add(f'Crossbar_M4x8_screw_{x}_{y}',screw((x,y,10),(0,0,-1),'M4',8),'fasteners','#647783')
-    for i,(x,y) in enumerate(points,1):
-        if female:
-            # Two M3x6 screws engage an 8 mm through-threaded spacer without meeting.
-            post=hex_prism(x,y,10,5,8).cut(cyl(x,y,9,1.5,10))
-            add(f'M3_8mm_female_female_standoff_{i}',post,'standoffs','#b39a61')
-            washer=cyl(x,y,7.5,3.5,.5).cut(cyl(x,y,7,1.6,2))
-            add(f'Standoff_lower_M3_washer_{i}',washer,'fasteners','#647783')
-            add(f'Standoff_lower_M3x6_screw_{i}',screw((x,y,7.5),(0,0,1),'M3',6),'fasteners','#647783')
-            continue
-        # Catalog 8 mm M3 male/female hex standoff, with 6 mm stud and 5.5 mm female engagement.
-        add(f'Standoff_M3_hex_nut_{i}',nut((x,y,8),(0,0,-1),'M3'),'fasteners','#b39a61')
-        post=hex_prism(x,y,10,5,8).cut(cyl(x,y,12.5,1.25,6.5))
-        stud=cyl(x,y,4,1.5,6.1)
-        add(f'M3_8mm_hex_standoff_6mm_stud_{i}',union([post,stud]),'standoffs','#b39a61')
 
 def cable_entry(add,rear,z0,opening_h=32):
     """Large openings admit plugs. Removable brush cassettes close around cables afterward."""

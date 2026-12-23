@@ -32,8 +32,13 @@ SCS_NUTS = {
     'M4': dict(catalog='SCS S-M4-0', hole=5.41, od=7.87, height=2., shank=.76, diameter=4., min_center_to_edge=6.91, same_sku_spacing=9.63,
                description='M4 x 0.7 self-clinching nut, SendCutSend-installed (PEM S-M4-0 class)'),
 }
+# SCS-installed through standoff for the front cover (PEM SO-M4-6 class): PEM sodata.pdf gives the hole, 1.27 mm minimum
+# sheet and 8 mm to an edge. SCS lists SO-M4-6 in its hardware catalog.
+SCS_STANDOFF = dict(catalog='SCS SO-M4-6', hole=7.14, od=7.12, length=6., flange_od=7.9, flange=.38, diameter=4., min_center_to_edge=8., min_thickness=1.27,
+                    same_sku_spacing=11.58, description='M4 x 0.7 x 6 self-clinching standoff, SendCutSend-installed (PEM SO-M4-6 class)')
 # SCS tapping: M3 only, in .059 in and thicker sheet; the drawn hole is 2.6 mm.
-SCS_TAP = dict(thread='M3', hole=2.6, min_thickness=1.5, min_center_to_edge=4.5, min_part_mm=(INCH, 1.5 * INCH))
+# Edge rule as published: hole center to any cut edge >= hole/2 + the material's minimum, .020 in for .059 in and .022 in for .074 in steel.
+SCS_TAP = dict(thread='M3', hole=2.6, min_thickness=1.5, min_center_to_edge=1.86, min_part_mm=(INCH, 1.5 * INCH))
 SCS_HARDWARE_MIN_PART_MM = INCH
 # The largest flat SCS bends, 30 x 44 in.
 SCS_MAX_BENT_FLAT_MM = (30 * INCH, 44 * INCH)
@@ -77,7 +82,7 @@ def gauge_for_thickness(t):
 
 
 def is_scs_nut(catalog):
-    return catalog in {v['catalog'] for v in SCS_NUTS.values()}
+    return catalog in {v['catalog'] for v in SCS_NUTS.values()} | {SCS_STANDOFF['catalog']}
 
 
 def is_mcmaster(sku):

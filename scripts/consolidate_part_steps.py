@@ -141,8 +141,7 @@ def consolidate(source, output):
                 name = row['part']
                 for prefix, shared in [('GPU_stabilizer_finger_', 'GPU_stabilizer_finger'),
                                        ('GPU_tray_spot_welded_channel_', 'GPU_tray_stiffening_channel'),
-                                       ('GPU_tray_riveted_stiffener_', 'GPU_tray_riveted_stiffener'),
-                                       ('Upper_bank_toe_receiver_', 'Upper_bank_toe_receiver_segment'),
+                                       ('Cartridge_side_angle_', 'Cartridge_side_angle'),
                                        ('Tray_handhold_', 'Tray_handhold'),
                                        ('Crossbar_side_ledge_', 'Crossbar_side_ledge'),
                                        ('Rear_frame_external_angle_', 'Rear_frame_external_angle')]:

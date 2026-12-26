@@ -1,6 +1,6 @@
 # GPU chassis
 
-Sheet-metal models and interactive engineering viewers for a 9U full chassis and a 5U upper module that mounts on a SilverStone RM53-502 case. The module is drawn for ordering from [SendCutSend](SENDCUTSEND.md); the 9U needs a sheet-metal shop that can weld. Both hold eight dual-slot GPUs on the twelve-socket Miwin MG-SW510B backplane, in a cartridge with twenty-one rear bracket positions. Two replaceable printed adapters with integral bosses support the PCB. Neither chassis uses a loose washer, spacer or shim. Every part that meets both side walls has clearance or slots, so the wall spacing does not have to be exact. The cover removes as one assembly using five screws on the module or eight on the full chassis.
+Sheet-metal models and interactive engineering viewers for a 9U full chassis and a 5U upper module that mounts on a SilverStone RM53-502 case. The module is drawn for ordering from [SendCutSend](SENDCUTSEND.md); the 9U needs a sheet-metal shop that can weld. Both hold eight dual-slot GPUs on the twelve-socket Miwin MG-SW510B backplane, in a cartridge with twenty-one rear bracket positions. Two replaceable printed adapters with integral bosses support the PCB. Every part that meets both side walls has clearance or slots, so the wall spacing does not have to be exact. The cover removes as one assembly using five screws on the module or eight on the full chassis.
 
 - [Open both viewers](https://pedapudi.github.io/gpu-chassis/)
 - [Construction, metric hardware and assembly](MANUFACTURING.md)
@@ -18,9 +18,9 @@ Each adapter half measures 209.5 x 240 x 19.95 mm. Print them last: their height
 
 The full chassis offers three complete interchangeable fan plates for six 120 mm, two 180 mm or three 120 mm intake fans. Each includes the lower AIO mounting pattern. The upper module offers three 140 mm, three 120 mm with five 80 mm fans, or two 180 mm fans. Fan toggles preserve the camera position.
 
-**Not yet built.** Strength, cooling and fit are calculated, not tested. Measure the RM53-502 lid, the backplane mounting holes and thickness, the GPU brackets and the rack opening before ordering metal, and print the adapters last.
+**Interface dimensions.** The case, card and rack dimensions come from published drawings and standards, listed in [ENGINEERING.md](ENGINEERING.md#where-the-interface-dimensions-come-from). Measure the backplane when it arrives, before printing the adapters.
 
-**Power.** Eight 300 W cards plus the host need about 3.1 kW and more connectors than one 3000 W supply has. See [ENGINEERING.md](ENGINEERING.md#lower-motherboard-psu-and-cooling) before buying a supply.
+**Power.** The design is for eight NVIDIA RTX PRO 6000 Blackwell Max-Q cards, 300 W each or 250 W with a power limit. They need two power supplies at either setting, because one does not have enough connectors. The RM53-502 holds two. See [ENGINEERING.md](ENGINEERING.md#power) before buying a supply.
 
 ## Build the manufacturing package
 
@@ -33,6 +33,10 @@ python scripts/build_all.py --out work --libs path/to/local/threejs-libraries --
 It writes `work/package` and `work/consolidated`, with a log for each step and a timing table in `work/logs`. Independent variants build and check in parallel; `--jobs` sets the number of processes (default 8; each CAD process uses about three cores). The analytic baseline in `work/baseline` is reused while `cad_source/rebuild.py` and every local module it imports are unchanged, so a change to the manufacturing revision rebuilds only the package. `--force-baseline` rebuilds it anyway. Without `--node`, the final package check is skipped and reported.
 
 `--finish` selects the SendCutSend finish of the module parts, and `scripts/export_quote_files.py` writes their quote files. See [SENDCUTSEND.md](SENDCUTSEND.md).
+
+The website's pages come from `site/` (landing page, viewer and shared stylesheet). `scripts/build_compact_viewers.py` fills them in, and `scripts/render_preview.py` draws the pictures from the built models.
+
+The release archive holds the contents of `work/consolidated` in a folder named `chassis-engineering`. Leave out the `parts.brep.pickle` files, which only the build scripts read. Record the release name and the archive's SHA-256 in `bundle.json`.
 
 For development, `--variant nine-u` (or any other variant) builds and checks only that variant's package folder; drawing books, viewers and consolidation need all six variants. `--fast` skips the three slowest checks and the final package check. A fast build is not a release gate.
 

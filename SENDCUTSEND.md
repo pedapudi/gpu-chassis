@@ -1,8 +1,8 @@
 # SendCutSend build of the 5U module
 
-This document describes the 5U upper module (`modular`, `modular-120-80` and `modular-180`). Every custom sheet part in it can be ordered from SendCutSend (SCS) as drawn, without welding, formed threads or a quote-tool caution. The 9U chassis is not a SendCutSend design: it has welds and formed threads.
+This document describes the 5U upper module (`modular`, `modular-120-80` and `modular-180`). Every custom sheet part in it can be ordered from SendCutSend (SCS) as drawn, without welding, formed threads or a quote-tool caution. The 9U chassis has welds and formed threads, so it needs a sheet-metal shop.
 
-There is no fit-check prototype: the first SCS order is the production build. The design therefore treats every SCS caution as a failure. It closes each critical fit at worst-case SCS tolerances, or gives it a slot or other adjustment that covers the shortfall. No joint uses a loose washer, spacer or shim. Every dimension that depends on an unmeasured supplier part is listed in the pre-order checklist.
+There is no fit-check prototype: the first SCS order is the production build. The design therefore treats every SCS caution as a failure. It closes each critical fit at worst-case SCS tolerances, or gives it a slot or other adjustment that covers the shortfall. `interface-checklist.csv` lists every dimension that depends on a purchased part.
 
 ## Build
 
@@ -48,15 +48,15 @@ One module has 27 custom pieces: 22 sheet parts, three cut mesh blanks and two p
 - **U-body.** One .059 in channel with two bends and no nuts. The walls are 219.75 mm high, so the 440 mm base meets the channel rule. Above Z375.3 the walls extend to Y505.5, where they hold the rear frame. Four M3 lid-guide holes are tapped by SCS.
 - **Front plate.** One flat .074 in sheet, 482.6 mm wide, is both the fan plate and the rack face. Five standoffs carry the front cover. Six slotted holes take screws into two corner angles, and each angle is screwed to its own wall. The five 80 mm fans of `modular-120-80` sit at 83 mm pitch, 1 mm closer than their nominal 84 mm, to clear the corner angles. The outer 140 mm fan openings lose about 1 mm at the side for the same reason.
 - **Front cover.** Twelve large-flange blind rivets hold the stock mesh to the cover frame. Their 9.5 mm heads bridge the mesh openings. The frame seats on the standoffs with five M4 x 6 screws.
-- **Rear sill.** A .048 in angle is riveted to the floor with five 97447A801 rivets, set from below. The 0.8 mm factory heads lie in the gasket gap between the module and the RM53-502 lid, so the gasket must be at least 1 mm thick when compressed. The formed tails are inside the module.
+- **Rear sill.** A .048 in angle is riveted to the floor with five 97447A801 rivets, set from below. The 0.8 mm factory heads lie in the gasket gap between the module and the RM53-502 lid, so the gasket must be thicker than that when compressed. Aim for 1.5 mm (1.2 to 2.2): this also lines the module's rack slots up with the rack holes above the RM53-502. The formed tails are inside the module.
 - **Side angles.** Two identical .059 in angles carry the cartridge, each on four wall screws.
 - **Tray.** One .059 in sheet with four flanged edges. The rear flange has 21 notches, 13.2 mm wide, for the toes of the GPU brackets, and five tapped holes for the rear panel. The front lip stiffens the sheet.
 - **Rear panel and bracket shelf.** The .048 in panel has 21 apertures. It laps behind the tray flange and the sill, and is screwed to both from the rear. The separate .074 in shelf has 21 SCS-tapped M3 holes for the bracket screws, because SCS cannot install nuts 5.08 mm behind the panel face. One M3 screw and one tab join the shelf to the panel. Vertical slots let the panel and shelf move ±2 mm together, so the shelf is set to the seated cards.
-- **Rear frame.** A .074 in frame with a 14 mm rearward flange on each side. Four M3 x 6 screws pass through the walls into SCS-tapped holes in the flanges. Large-flange rivets hold its two mesh blanks.
-- **Cable entry.** The brush cap has an 8.5 mm flange and a full-width 8.5 mm web. Its top is at Z439, clear of the lid slide.
+- **Rear frame.** A .074 in frame, level with the wall ends at Y505.5. A 14 mm flange on each side and a 14 mm lip along the bottom point forward and end at Y491.5, 6.5 mm behind the cartridge. Four M3 x 6 screws pass through the walls into SCS-tapped holes in the flanges. The lip closes the gap above the bracket shelf. Large-flange rivets hold the two mesh blanks.
+- **Cable entry.** The opening is 140 mm wide. It is 23 mm high with the brush cap fitted and 35 mm high with the cap removed. The cap's 8.5 mm flange points forward through the notch and stiffens its 8.5 mm web. The cap top is at Z439, clear of the lid slide.
 - **Crossbar.** The channel is 35 x 17 mm for the channel rule. Its ledges are long enough for SCS hardware in either finish. It is centered over the cable-restraint angles at Y148.2, and its rear face at Y165.7 is 34.7 mm ahead of the GPU noses.
-- **Lid.** The side returns hang 1.45 mm inside the walls on M3 x 8 guide screws at Y118.2 and Y170. Vertical 10.7 mm tab slots meet SCS nuts on the rear frame.
-- **Mounting.** Six M4 x 8 screws pass through the floor into rivet nuts in the lid supplied with the RM53-502. The finished floor is the drilling template. The case needs no replacement lid.
+- **Lid.** The side returns hang 1.45 mm inside the walls on M3 x 8 guide screws at Y118.2 and Y170. The top covers the rear frame, and its two tabs hang behind the frame face. Vertical 10.7 mm tab slots meet SCS nuts on the frame.
+- **Mounting.** Six M4 x 8 screws pass through the floor into rivet nuts in the lid supplied with the RM53-502. The finished floor is the drilling template.
 
 ## Fits and adjustment
 
@@ -68,25 +68,26 @@ One module has 27 custom pieces: 22 sheet parts, three cut mesh blanks and two p
 - Nut holes: +0.003 in.
 - Powder coat: up to 0.005 in on every coated face.
 
-Four fits rely on an adjustment during assembly; each closes at worst case:
+Five fits rely on an adjustment during assembly; each closes at worst case:
 
 | Fit | Shortfall without adjustment | Adjustment |
 |---|---|---|
 | Bracket shelf height to the seated cards | 1.64 mm | Panel slots, ±2 mm: seat the cards, press the shelf onto the brackets, then tighten |
 | Shelf tapped holes to the bracket screw notches | 0.51 mm | The prints move ±0.75 mm on the tray before they are tightened |
 | Rear-frame flanges to the walls | 0.72 mm (powder coat) | The 1.5 mm walls bend slightly as the screws are tightened, by calculation about 1 mm per 2 N |
+| Rear-frame face to the wall ends | 0.64 mm | The 4.5 mm wall holes let the frame move ±0.75 mm: set the face with a straightedge, then tighten |
 | Crossbar slots to the ledge nuts, front to back | 0.13 mm | Ledge wall slots, ±1 mm: fit the bar, then tighten the ledges |
 
 These fits have the smallest worst-case margins without adjustment, in millimeters:
 
 | Fit | G90 | Powder coat |
 |---|---|---|
-| Lid front edge to front plate | 0.27 | 0.02 |
 | Front-plate slot to corner-angle tapped hole, vertical | 0.02 | 0.02 |
 | Rear-panel slot to sill nut | 0.17 | 0.04 |
 | Cover-frame hole to standoff | 0.17 | 0.04 |
 | Lid returns to walls | 0.34 | 0.08 |
 | Tray notch to bracket toe | 0.09 | 0.09 |
+| Shelf tab in the rear-panel slot | 0.35 | 0.09 |
 
 ## Finish
 
@@ -133,7 +134,7 @@ G90 avoids this work.
 3. Rivet the rear sill to the floor from below. Rivet the front mesh to the cover frame and the rear meshes to the rear frame.
 4. Fit the gasket and bolt the floor to the RM53-502 lid with six M4 x 8 screws.
 5. Screw on the side angles, corner angles, cable-restraint angles and crossbar ledges. Leave the ledge screws loose.
-6. Slide the rear frame between the wall ends, push it fully rearward and tighten its four screws. Fit the cable-entry base.
+6. Slide the rear frame between the wall ends. Bring its face level with them, using a straightedge, and tighten its four screws. Fit the cable-entry base.
 7. Fit the fans to the front plate, then the plate to the corner angles.
 8. Fit the tray, rear panel and shelf together with loose screws, and measure from the tray top to the shelf top. Set the print height from that value and the measured backplane, then print the two adapters.
 9. On a bench, fit the prints with their screws snug. Fit the backplane with a card at each end and drive those cards' bracket screws, so the prints move into line. Lift the cards and board off without disturbing the prints and tighten the eight print screws.
@@ -143,13 +144,11 @@ G90 avoids this work.
 
 ## Before ordering
 
-The quote folder includes `pre-order-measurement-checklist.csv`. For each supplier part, it lists the dimension to measure, the tool, the acceptable range, the fits that depend on it and what to do outside that range. It covers the RM53-502 chassis, rack, backplane, GPU brackets and cards, power, fans and MCIO plugs.
+The quote folder includes `interface-checklist.csv`. For each supplier part it gives the dimension the module relies on, the acceptable range, the source that confirms it and anything left to do. The main supplier parts are:
 
-Three supplier dimensions are not known accurately. The design leaves each to a step that follows the measurement:
-
-- **RM53-502 lid.** The floor is the drilling template, and the rivet nuts are chosen for the measured lid thickness.
-- **Backplane holes, thickness and seat height.** Only the prints depend on them. Print them last.
-- **Card and bracket position.** The print position sets the cards sideways, and the panel slots set the shelf height.
+- **RM53-502 case.** SilverStone publishes no CAD file or dimensioned drawing. The manual's orthographic views are scaled line drawings, so the lid, shelf tabs and rack ears were measured from them. The floor is still the drilling template for the lid.
+- **Cards and brackets.** NVIDIA's data sheet and the PCI Express specification fix the sizes. The print position sets the cards sideways, and the panel slots set the shelf height.
+- **Backplane holes, thickness and seat height.** The supplier publishes no drawing. Only the prints depend on them, so measure the board when it arrives and print last.
 
 `other-items.csv` lists what SCS does not supply: mesh, prints, screws, rivets, rivet nuts and heat-set inserts. The rows marked "Order by specification" have no confirmed McMaster-Carr number.
 
@@ -166,12 +165,12 @@ Small parts cost little and are the most exposed to fit or handling damage. `qua
 
 ## Open risks
 
-These items are not proven by CAD, and no prototype will test them before use:
+CAD does not prove these items:
 
 - **Thread strength.** M3 threads tapped in the 1.88 mm shelf are short. Use a torque below 0.5 N·m on the bracket screws.
 - **Loads.** Strength is calculated, not tested. The loaded tray should sag about 0.5 mm at rest and 0.9 mm while a card is pushed in. The crossbar and handholds have no load rating, so do not lift a populated module by them. Support the complete server on a shelf rated for at least 70 kg. The front plate only locates it in the rack.
 - **Bracket toes.** The tray notches guide each toe sideways but do not stop it moving forward. The shelf screw and socket hold the card.
 - **Large-flange rivets.** Set one through a mesh offcut and a .059 in or .074 in sheet offcut first, and confirm that the head bridges the openings.
 - **Thin margins.** The fits with the smallest worst-case margins are listed under Fits and adjustment. They rely on SCS staying within its published tolerances.
-- **Power.** The module contains no power supply. Eight 300 W cards and the host need about 3.1 kW, more than a single 3000 W supply provides, and more connectors than it has. See the power section of [ENGINEERING.md](ENGINEERING.md).
+- **Power.** The module contains no power supply. The eight cards and the host need two, which the RM53-502 can hold. One question for the backplane supplier is open; see the power section of [ENGINEERING.md](ENGINEERING.md#power).
 - **Cooling.** Airflow is calculated, not tested. The cards need blower coolers at this spacing.

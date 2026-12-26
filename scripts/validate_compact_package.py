@@ -4,9 +4,34 @@ import csv
 import json
 import subprocess
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote,urlsplit
 
 import fitz
+
+
+class Page(HTMLParser):
+    def __init__(self,path):super().__init__();self.links=[];self.ids=set();self.feed(path.read_text())
+    def handle_starttag(self,tag,attributes):
+        for name,value in attributes:
+            if name=='id':self.ids.add(value)
+            elif name in ('href','src') and value:self.links.append(value)
+
+
+def check_pages(root):
+    """Every local link, script, image and section anchor resolves, and no page loads anything from another host."""
+    pages={p.resolve():Page(p) for p in root.rglob('*.html')};links=0
+    for path,page in pages.items():
+        for link in page.links:
+            url=urlsplit(link)
+            if url.scheme in ('http','https','data'):continue
+            target=(path.parent/unquote(url.path)).resolve() if url.path else path
+            assert target.is_relative_to(root.resolve()) and target.is_file(),(path.name,link)
+            assert not url.fragment or target not in pages or url.fragment in pages[target].ids,(path.name,link)
+            links+=1
+        assert '<link rel="stylesheet" href="http' not in path.read_text() and 'src="http' not in path.read_text(),path
+    return len(pages),links
 
 
 def run(root,node):
@@ -31,6 +56,7 @@ def run(root,node):
         assert (root/('modular' if family=='module' else 'nine-u')/'front_cover.step').is_file()
         viewer=(folder/'interactive_model.html').read_text()
         assert 'id="coverStep"' in viewer and '/front_cover.step' in viewer
+        assert (folder/'preview.webp').is_file()
         listed=list(csv.DictReader((root/(family+'-parts-list.csv')).open()))
         actual=collections.Counter(p['drawing_family'] for p in manifest)
         assert {p['part']:int(p[variant]) for p in listed if int(p[variant])}==dict(actual)
@@ -54,6 +80,8 @@ def run(root,node):
         for filename,field in [('revision-validation.json','pass'),('service-validation.json','pass'),('fastener-audit.json','nominal_alignment_passed'),('front-clearance-validation.json','passed'),('card-datum-validation.json','passed'),('rear-rivet-validation.json','passed'),('assembly-validation.json','passed')]:
             assert json.loads((folder/filename).read_text())[field],(variant,filename)
         rows.append(dict(configuration=variant,manufactured_occurrences=len(manifest),distinct_part_STEP_files=len(catalog),parts_list_quantities_match=True,hardware_quantities_match=True,mesh_count=len(models),part_links_valid=True,javascript_syntax_valid=True))
+    subprocess.run([node,'--check',str(root/'assets/viewer.js')],check=True,capture_output=True)
+    page_count,link_count=check_pages(root)
     drawings=[]
     for family in ('full-chassis','module'):
         doc=fitz.open(root/(family+'-drawings.pdf'))
@@ -78,7 +106,7 @@ def run(root,node):
     (root/'package-consistency.json').write_text(json.dumps(rows,indent=2))
     (root/'viewer-validation.json').write_text(json.dumps(rows,indent=2))
     (root/'drawing-validation.json').write_text(json.dumps(drawings,indent=2))
-    print('Six inventories and viewers; two drawing books verified',flush=True)
+    print(f'Six inventories and viewers; two drawing books; {link_count} links on {page_count} pages verified',flush=True)
 
 
 if __name__=='__main__':run(Path(sys.argv[1]),sys.argv[2])

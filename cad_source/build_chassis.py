@@ -16,7 +16,7 @@ P=dict(width=440.,depth=485.,height=354.8,sheet=1.5,gpu_deck_z=170.,rear_bracket
        upper_fan_size=120,case_fan_depth=38.,aio_fan_depth=38.,aio_radiator_depth=28.,slot_pitch=20.32,upper_slot_count=21,lower_slot_count=8,
        gpu_length=266.7,gpu_height=111.76,gpu_width=40.,socket_height=SOCKET_HEIGHT,card_seat_above_PCB=CARD_SEAT_ABOVE_PCB,
        power_plug_length=22.,power_straight_length=35.,power_bundle_diameter=12.,
-       power_plug_height_from_card_datum=28.,retimer_length=160.,mcio_bundle_diameter=6.,
+       power_plug_height_from_card_datum=98.5,retimer_length=160.,mcio_bundle_diameter=6.,
        fan_mount_slot_length=9.,fan_mount_slot_width=4.8,vent_hole_diameter=8.,vent_pitch=10.,
        cable_passage_width=195.,cable_passage_depth=65.,cable_passage_corner_radius=6.)
 
@@ -366,8 +366,10 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
  # Each GPU uses its supplied dual-eight-pin adapter; no common high-current junction is implied.
  nose=R-1.9-266.7;pz=gw+P['power_plug_height_from_card_datum']
  for i,x in enumerate(gpu_axes):
-  px=x+16.5
-  plug=box(px-10,nose-22,pz-6,20,22,12)
+  # RTX PRO 6000 Max-Q: the 16-pin socket stands on edge at the top corner of the nose, against the
+  # card's back side (NVIDIA quick-start guide, page 11, scaled to the 111.76 mm card height, about +/-2 mm).
+  px=x+5
+  plug=box(px-6,nose-22,pz-11,12,22,22)
   add(f'GPU_{i+1}_nose_power_plug_envelope',plug,'power',orange,'reference')
   straight=35.;end=nose-22-straight
   # Front harness lanes are below the fan frame, then rise ahead of each GPU nose.
@@ -375,7 +377,7 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
           (px,60+(i//5)*18,181+(i//5)*16),(px,60+(i//5)*18,pz-22),(px,end,pz),(px,nose-22,pz)]
   shape=tube(points,6);add(f'GPU_{i+1}_paired_power_cable_route',shape,'power',orange,'reference')
   paths.append(dict(name=f'GPU {i+1} paired power leads',points=points,radius=6))
-  add(f'GPU_{i+1}_power_no_bend_zone',box(px-11,end,pz-8,22,35,16),'clearance',orange,'clearance',False)
+  add(f'GPU_{i+1}_power_no_bend_zone',box(px-7,end,pz-12,14,35,24),'clearance',orange,'clearance',False)
  # The backplane has a separate auxiliary-power service route below the GPU bodies.
  bp_power=[(80,220,95),(112,140,108),(78,105,160),(88,105,180),(88,105,pcb_top+7),(86.8,190,pcb_top+7)]
  add('Backplane_auxiliary_power_route_provisional',tube(bp_power,4),'power',orange,'reference')
@@ -482,7 +484,7 @@ def build(out,cache,fan_size=120,return_parts=False,exports=True):
   lower_card_datum_W_mm=host_w,lower_bracket_bearing_z_mm=host_bearing,upper_card_datum_W_mm=gw,upper_bracket_bearing_z_mm=gb,
   upper_fan_hole_pitch_mm=105,lower_80mm_fan_hole_pitch_mm=71.5,AIO_fan_hole_pitch_mm=105,
   motherboard_nominal_holes=[dict(name=n,x=W-x,y=y-F) for n,x,y in mh],motherboard_front_y_mm=board_front-F,
-  power_connector_location='GPU forward end',power_connector_envelope_mm=[20,22,12],power_straight_after_plug_mm=35,
+  power_connector_location='GPU forward end',power_connector_envelope_mm=[12,22,22],power_straight_after_plug_mm=35,
   interdeck_passages_mm=[195,65],interdeck_passage_origins_xy_mm=[[15,55-F],[230,55-F]],interdeck_passage_corner_radius_mm=6,MCIO_edge_bank_centres_x_mm=[W-x for x in mcio_front_x],MCIO_additional_photo_locations_xy_mm=[[W-x,y-F] for x,y in photo_extra],MCIO_to_component_intersections=component_route_hits,external_MCIO_clear_aperture_mm=[139,23],MCIO_test_plug_cross_section_mm=[35,14],
   AIO_model="XE360-TR5",AIO_radiator_mm=[394,120,28],AIO_fan_depth_mm=38,AIO_stack_depth_mm=66,AIO_stack_rear_y_mm=69.5,AIO_to_motherboard_front_clearance_mm=board_front-F-69.5,upper_fan_depth_mm=38,hose_route_lengths_mm=lengths,hose_available_nominal_mm=460,hose_top_z_mm=max(h.BoundingBox().zmax for h in hose_shapes),
   cassette_motion=motion,individual_GPU_motion=card_motion,lower_retimer_motion=retimer_motion,routing_structure_intersections=hardware_hits,valid_shapes=len(parts),

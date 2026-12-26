@@ -9,7 +9,6 @@ module for SendCutSend, and cad_source/nine_u_joints.py finishes the 9U.
 import csv
 import io
 import json
-import html
 import pickle
 import re
 from collections import Counter
@@ -100,12 +99,6 @@ def export(parts, report, output, finish='recommended'):
         writer=csv.writer(f);writer.writerow(['pair','hole','local_x_mm','local_y_mm','local_z_mm','assembly_x_mm','assembly_y_mm','assembly_z_mm','thread'])
         for i,(local,assembly_point) in enumerate(zip(interface['hole_centres_local_mm'],interface['hole_centres_assembly_mm'])):
             writer.writerow([i//2+1,i%2+1,*local,*assembly_point,interface['thread']])
-    links=[]
-    for r in rows:
-        name=html.escape(r['part']);file=html.escape(Path(r['file']).name)
-        stl=' · <a href="'+file[:-5]+'.stl">STL for printing</a>' if r['group']=='printed_adapter' else ''
-        links.append('<li><a href="'+file+'">'+name.replace('_',' ')+'</a>'+stl+'</li>')
-    (folder/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>Chassis part STEP files</title><style>body{font:16px system-ui;max-width:1000px;margin:40px auto;padding:20px}li{margin:12px 0}a{color:#176483}</style><a href="../interactive_model.html">3D viewer and drawings</a><h1>Chassis part STEP files</h1><p>Manufactured chassis parts. Component fit references are excluded.</p><ul>'+''.join(links)+'</ul>')
     hardware=Counter();optional_hardware=Counter()
     manufactured={p['name'] for p in sheet_parts(parts)}
     for p in parts:

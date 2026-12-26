@@ -10,7 +10,7 @@ from validate_manufacturing_revision import overlap, BOUND_CACHE
 
 
 def run_scs(folder, parts, closure):
-    """5U module: four screws through the walls into tapped frame flanges; riveted rear mesh."""
+    """5U module: four screws through the walls into tapped frame flanges; riveted rear mesh; external cable route."""
     frame = next(p for p in parts if p['group']=='rear_vent')
     body = next(p for p in parts if p['name'].startswith('Upper_module_U_body_'))
     screws = [p for p in parts if p['name'].startswith('Rear_frame_M3x6_')]
@@ -32,8 +32,17 @@ def run_scs(folder, parts, closure):
     cart=[p for p in parts if p['moving'] and p['role']!='clearance' and p['group'] not in ('fasteners','board_alternatives')]
     rear=max(bounds(p['shape'])[4] for p in cart);tail=min(bounds(p['shape'])[1] for p in rivets)
     assert tail>rear and bounds(frame['shape'])[1]>rear,(tail,rear)
+    # The frame face is level with the wall ends, and the lid's top covers it.
+    lid=next(p for p in parts if p['group']=='lid')
+    face,ends,top=(bounds(p['shape'])[4] for p in (frame,body,lid))
+    assert abs(face-ends)<1e-6 and top>face,(face,ends,top)
+    # The external cable crosses the brushes and shares one socket with the internal cable it replaces. Nothing else may be in its way.
+    shared={'MCIO_vertical_service_route_333','Backplane_MCIO_mated_plug_5_provisional'}
+    route=next(p for p in parts if p['group']=='external_route')
+    hits=[p['name'] for p in parts if p is not route and p['role']!='clearance' and p['group']!='brush' and p['name'] not in shared and overlap(route['shape'],p['shape'])>.001]
+    assert not hits,hits
     result=dict(passed=True,joints=rows,mesh_rivets=len(rivets),cartridge_rear_y_mm=round(rear,4),
-                rivet_tail_to_cartridge_rear_y_mm=round(tail-rear,4),frame_to_cartridge_rear_y_mm=round(bounds(frame['shape'])[1]-rear,4),
+                rivet_tail_to_cartridge_rear_y_mm=round(tail-rear,4),frame_to_cartridge_rear_y_mm=round(bounds(frame['shape'])[1]-rear,4),frame_face_to_wall_ends_y_mm=round(face-ends,4),
                 qualification='Nominal CAD geometry. Worst-case stacks are in scs-stackups.json.')
     (folder/'rear-rivet-validation.json').write_text(json.dumps(result,indent=2))
     print(folder.name,'rear frame screws and mesh rivets passed; rivet tail to cartridge',result['rivet_tail_to_cartridge_rear_y_mm'],flush=True)

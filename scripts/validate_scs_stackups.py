@@ -73,15 +73,18 @@ def run(folder):
     c = s.coat
     body, tray_name, plate = 'Upper_module_U_body_with_cable_passages', 'GPU_tray_two_side_bends', next(n for n in s.parts if n.startswith('Upper_module_front_carrier_'))
     shelf, frame, cover = 'GPU_bracket_tapped_shelf', 'Fixed_rear_mesh_frame', 'Front_full_face_mesh_clamping_frame'
-    returns_rear, shelf_rear, frame_front = s.b(scs.PANEL)[4], s.b(shelf)[4], s.b(frame)[1]
+    returns_rear, shelf_rear, frame_tip = s.b(scs.PANEL)[4], s.b(shelf)[4], s.b(frame)[1]
     tail_front = min(s.b(n)[1] for n in s.parts if n.startswith('Rear_mesh_rivet_'))
+    cap = s.parts['Rear_MCIO_removable_folded_brush_cap']['shape']
+    cap_tongue = max(v.X for v in cap.Vertices() if v.Y < scs.FRAME_REAR)
     # Cartridge fore-aft position: panel clamped to the rear sill, sill riveted to the floor.
     sill_y = [('sill rivet holes (cut)', CUT_L), ('rivet 3.2 in 3.3', .05), ('sill bend to web face (bend-to-edge)', BEND)]
-    frame_y = [('wall hole position (cut)', CUT_L), ('wall hole 4.5 on M3', .75), ('frame flange tap from its bend (bend-to-edge)', BEND)]
-    s.fit('Cartridge side returns to rear frame (Y, vertical lift)', frame_front - returns_rear,
-          sill_y + frame_y + [('panel return length (bend-to-edge)', BEND), ('coating, frame and panel', c(frame) + c(scs.PANEL))])
-    s.fit('Rear-mesh rivet tails to cartridge returns (Y, vertical lift)', tail_front - returns_rear, sill_y + frame_y + [('panel return length (bend-to-edge)', BEND)])
-    s.fit('Shelf rear leg to rear frame (Y)', frame_front - shelf_rear, sill_y + frame_y + [('shelf rear-leg bend (bend-to-edge)', BEND), ('coating', c(shelf) + c(frame))])
+    frame_y = [('wall hole position (cut)', CUT_L), ('wall hole 4.5 on M3', .75)]
+    face_y = frame_y + [('frame tap from the side bend (bend-to-edge)', BEND)]
+    s.fit('Cartridge side returns to rear-frame flange tips (Y, vertical lift)', frame_tip - returns_rear,
+          sill_y + frame_y + [('flange tip from its tapped hole (cut)', CUT_L), ('panel return length (bend-to-edge)', BEND), ('coating, frame and panel', c(frame) + c(scs.PANEL))])
+    s.fit('Rear-mesh rivet tails to cartridge returns (Y, vertical lift)', tail_front - returns_rear, sill_y + face_y + [('panel return length (bend-to-edge)', BEND)])
+    s.fit('Shelf rear leg to rear-frame lip (Y, vertical lift)', frame_tip - shelf_rear, sill_y + face_y + [('lip length (bend-to-edge)', BEND), ('shelf rear-leg bend (bend-to-edge)', BEND), ('coating', c(shelf) + c(frame))])
     # Card position. The print is made and positioned last, from the assembled steel and the measured board.
     s.fit('Bracket shelf height to seated cards (Z)', 0.,
           [('bracket flange height on the card (PCIe CEM)', .25), ('print height', .2), ('measurement for the print', .1),
@@ -106,11 +109,16 @@ def run(folder):
           note='Higher up, the walls flex to the plate at about 2 N/mm.')
     s.fit('Front plate slot to corner-angle tap (Z)', .2 + .2, [('tap pitch on the angle (cut)', CUT_S), ('slot pitch on the plate (cut)', CUT_L)], note='The plate floats in Z; each angle also floats 0.2 on its wall screws.')
     s.fit('Rear frame tap to wall hole (Z)', (4.5 - 3.) / 2, [('wall hole pitch (cut)', CUT_S), ('frame tap pitch (cut)', CUT_S), ('left to right wall height / 2 (bend-to-edge)', BEND)])
+    s.fit('Rear frame face level with the wall ends (Y)', 0., [('wall hole to wall end (cut)', CUT_L), ('frame tap from the side bend (bend-to-edge)', BEND)],
+          adjustment=dict(type='wall holes', range_mm=.75, detail='The 4.5 mm wall holes let the frame move +/-0.75. Hold a straightedge across the wall ends, bring the face up to it, then tighten.'))
+    s.fit('Cable-cap flange in the entry notch (X, per side)', scs.ENTRY_X[1] - cap_tongue,
+          [('notch edge on the frame (cut, part > 12 in)', CUT_L), ('cap nut position on the frame (cut)', CUT_L), ('cap hole 3.4 on M3', .2), ('flange edge from the cap hole (cut)', CUT_S),
+           ('coating, frame and cap', c(frame) + c('Rear_MCIO_removable_folded_brush_cap'))])
     s.fit('Rear frame flange to wall (X, per side)', .3, [('wall position (bend-to-bend / 2)', BEND), ('frame width (bend-to-bend / 2)', BEND), ('coating', c(frame) + c(body))],
           adjustment=dict(type='wall flex', range_mm=1., detail='The walls here are 150 to 215 mm above the floor and yield about 1 mm per 2 N; the screws close or open the gap.'))
     s.fit('Lid front edge to front plate (Y)', s.b('Upper_module_lid_with_rear_tabs')[1] - s.b(plate)[4],
-          [('lid length (bend-to-edge)', BEND), ('frame position on the walls (cut)', CUT_L), ('frame flange tap (bend-to-edge)', BEND), ('corner angle on the wall (cut) and 3.4 on M3', CUT_L + .2), ('corner angle bend (bend-to-edge)', BEND), ('coating', c(plate) + c('Upper_module_lid_with_rear_tabs'))],
-          note='Push the rear frame fully rearward in its 4.5 mm holes before tightening.')
+          [('lid length (bend-to-edge)', BEND), ('wall-end position (cut)', CUT_L), ('frame face set level with the wall ends', .25), ('corner angle on the wall (cut) and 3.4 on M3', CUT_L + .2), ('corner angle bend (bend-to-edge)', BEND), ('coating', c(plate) + c('Upper_module_lid_with_rear_tabs'))],
+          note='Set the frame face level with the wall ends before tightening its screws.')
     contributors = [('U-body bend position, per side (bend-to-bend / 2)', BEND), ('wall angle at the guide screws (1 deg)', angle(10.)), ('lid bend position, per side', BEND),
                     ('lid return angle at the guide screws (1 deg)', angle(10.)), ('coating', c(body) + c('Upper_module_lid_with_rear_tabs'))]
     s.fit('Lid return to wall at the guide screws (X, per side, no interference)', scs.LID_GAP, contributors)

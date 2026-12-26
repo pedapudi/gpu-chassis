@@ -6,7 +6,7 @@ The full chassis and RM53-502 module share a nominal 440 x 485 mm footprint. The
 
 Exported X0 is the body left in the front view. Y0 is the fan-carrier plane and Z0 is the full-chassis underside. The front view looks toward positive Y. The exterior rear view looks toward negative Y, so X decreases to the viewer's right. In that rear view the PSU is on the left, I/O and exhaust are central, and motherboard PCIe positions are on the right. Inside-face coordinate views use positive X to the right and are labeled accordingly.
 
-The 9U rack ears extend beyond the 440 mm body to a 482.6 mm rack face. Their side flanges are 3 mm thick and their M4 side screws are countersunk flush, so the chassis is 446 mm wide behind the rack posts (446.2 mm over the crossbar wall screws). A standard rack opening is about 450 mm: measure yours, and check that the shelf or rails leave this width free. The removable mesh cover projects 5.5 mm forward of Y0, excluding screw heads. A loaded chassis needs rack rails or a shelf rated for at least 70 kg; the ears and the RM53-502 lid screws are not a support.
+The 9U rack ears extend beyond the 440 mm body to a 482.6 mm rack face. Their side flanges are 3 mm thick and their M4 side screws are countersunk flush, so the chassis is 446 mm wide behind the rack posts (446.2 mm over the crossbar wall screws). A rack built to EIA-310 leaves at least 450 mm between its posts. Check that the shelf or rails leave 448 mm free as well. The removable mesh cover projects 5.5 mm forward of Y0, excluding screw heads. A loaded chassis needs rack rails or a shelf rated for at least 70 kg; the ears and the RM53-502 lid screws are not a support.
 
 ## GPU interfaces
 
@@ -38,7 +38,7 @@ The lower rear has eight case apertures on 20.32 mm pitch. Its I/O shield openin
 
 The tray is not a universal ATX or SSI EEB mounting tray. ATX positions J and L are absent; their assembly coordinates are X318.65/Y301.95 and X161.17/Y229.56 mm. Seven alternate SSI EEB positions are also absent. EATX boards require a specific board drawing; the form-factor label alone does not establish hole compatibility. The audit compares the exported tray STEP against [ATX 2.2, Figures 2-3](https://analytika.sk/fileadmin/user_upload/developer_specs_atx2_2.PDF) and [SSI EEB 2011, Figure 2 and section 3.1](https://www.snia.org/sites/default/files/SSIF/2018-05-31/SSI%20EEB%202011%201.0.1.pdf). Adding these positions requires a tray revision; the present STEP retains the board-specific pattern.
 
-The motherboard underside is Z16.00. The tray's underside is Z6.475 and its top Z8.475; ten pressed #6-32 standoffs, 9.525 mm long and flush with the underside, end at the board. PCB thickness is 1.57 mm. Each standoff is at least 6.86 mm from a tray edge, the PEM minimum. #6-32 x 1/4 in screws hold the board. The motherboard tray sits on four embossed floor bosses. The GPU tray has no embossed rail bosses or sliding nut tracks.
+The motherboard underside is Z16.00. The tray's underside is Z6.475 and its top Z8.475; ten pressed #6-32 standoffs, 9.525 mm long and flush with the underside, end at the board. PCB thickness is 1.57 mm. Each standoff is at least 6.86 mm from a tray edge, the PEM minimum. #6-32 x 1/4 in screws hold the board. The motherboard tray sits on four embossed floor bosses.
 
 The PSU envelope is 175 x 150 x 86 mm, with its fan facing inward and a solid chassis side wall. A 180-degree rotation about its depth axis also rotates the rear aperture and mounting tabs. Four diameter 3.9 clearance holes lie at assembly (X,Z) coordinates (354,154), (354,16), (428,40) and (418,154) mm. The pattern matches the standard rear screw locations in [ATX Figure 9](https://scidyne.com/ftp/ref_info/atx_201.pdf); use the supplied #6-32 screws.
 
@@ -46,21 +46,43 @@ The cradle's inner return stops at Z16 alongside the intake. A 16 mm-deep intake
 
 The AIO reserves a 394 x 120 x 28 mm radiator and 38 mm fan depth. Verify radiator thread, screw length, penetration and hose routing against the actual cooler.
 
-**One 3000 W supply is not enough.** The cards draw at most 300 W each, so eight need 2400 W. With about 700 W estimated for the host, fans and pumps, the system needs about 3.1 kW. The modeled ASUS Pro WS 3000P is rated 3000 W, and only on 220-240 V. Its connectors also fall short:
+## Power
 
-| | Needed | One 3000P provides |
+The cards are eight NVIDIA RTX PRO 6000 Blackwell Max-Q. Each draws 300 W by default. A published `nvidia-smi` printout from one card shows an adjustable range of 250 to 325 W, so 250 W is the lowest setting. The limit resets at every restart; set it from a startup service. Size the supplies for 300 W and treat 250 W as margin.
+
+| | 250 W per card | 300 W per card |
 |---|---|---|
-| Power | about 3.1 kW | 3.0 kW at 220-240 V |
-| GPU power | eight cards | four 16-pin and four 6+2-pin cables, about six cards |
-| CPU 8-pin (EPS) | four for the backplane, two for the motherboard | two |
+| Eight cards | 2000 W | 2400 W |
+| Host, switches, fans and pump (estimate) | 700 W | 700 W |
+| Total | 2.7 kW | 3.1 kW |
+| Current at 240 V, 91% efficient supplies | 12 A | 14 A |
 
-A power limit of 250 W per card would cut the total to about 2.7 kW, but it does not solve the connector shortage. A second supply solves both, with room left for the backplane's inputs to be fed correctly. Neither chassis has a modeled position for one, and the 5U module contains no supply at all; plan an external supply or shelf. Supplies that share a load must be made to start together and share a ground. **Never feed a CPU 8-pin input from a PCIe 8-pin cable: the two have opposite polarity.** Confirm the backplane's input types, and use a 240 V circuit: 3.1 kW exceeds what a 120 V, 20 A circuit can deliver.
+One 20 A, 240 V circuit carries either load, within its 16 A continuous limit. A 120 V, 20 A circuit does not.
 
-The eight modeled GPU power routes are service envelopes, not a power-distribution plan. The airflow path suits blower cards of up to 300 W; cards with axial fans recirculate their exhaust.
+**One supply is not enough, even at 250 W.** The ASUS Pro WS 3000P could deliver 2.7 kW but does not have the connectors. **Two supplies fit inside the RM53-502.** Its main bay takes a supply up to 190 mm deep, and its second bay takes an SFX supply up to 130 mm deep. SilverStone shows both in use with a 360 mm radiator and an SSI-EEB board. One pair that fits:
+
+| | Needed | ASUS Pro WS 3000P (175 mm deep) | SilverStone EX1200R-PL (130 mm deep) |
+|---|---|---|---|
+| Card power, 16-pin | 8 | 4, plus 2 through adapters | 1, plus 1 through an adapter |
+| CPU 8-pin (EPS) | 2 motherboard, 4 backplane | 2 | 2 |
+| Suggested load | | Motherboard and six cards: 2.1 to 2.4 kW | Backplane and two cards: at most 1.0 to 1.1 kW |
+
+Each card comes with an adapter that needs two separate PCIe 8-pin cables. The second supply's load includes the 66 W that each of the eight slots may draw at 12 V.
+
+**Ask the backplane supplier one question before buying the supplies:** can two of the four CPU 8-pin inputs power the board when all eight cards have their own 16-pin cable? If it needs all four, feed the backplane from a supply with four CPU 8-pin cables, such as the SilverStone HELA 3200Rz. That unit is 200 mm deep and needs the space of the second bay, so the other supply must then sit outside the case.
+
+- Feed all backplane inputs from the same supply. The board may join them, and that would tie two supplies together.
+- Make the supplies start together and share a ground.
+- **Never feed a CPU 8-pin input from a PCIe 8-pin cable: the two have opposite polarity.**
+- The 9U has one supply position, so its second supply must sit outside the chassis.
+
+## Power cables and airflow
+
+The Max-Q card's 16-pin socket stands on edge at the top corner of the nose, 98.5 mm above the card edge (scaled from NVIDIA's quick-start guide, about ±2 mm). The plug passes below the crossbar with about 18 mm to spare on the 9U and 21 mm on the module. The eight modeled GPU power routes are service envelopes, not a power-distribution plan. The airflow path suits blower cards of up to 300 W; cards with axial fans recirculate their exhaust.
 
 ## Cable routing and removal
 
-Internal MCIO cables run from lower PCIe retimers through the two 195 x 65 mm forward deck openings to the backplane's long-edge connector bank. Power harnesses use the same service region with side restraints. No cable-support shelf crosses the GPU extraction path. Disconnect and park cables before lifting the cartridge.
+Internal MCIO cables run from lower PCIe retimers through the two 195 x 65 mm forward deck openings to the backplane's long-edge connector bank. Power harnesses use the same service region with side restraints. Disconnect and park cables before lifting the cartridge.
 
 The full chassis retains its lower external MCIO entry. The module has a top-open rear entry with a removable brush cap. Verify actual plugs, cable bend radii and brush selection.
 
@@ -70,7 +92,26 @@ The 9U lid has four M3 x 5 wall guide screws at Y118.2 and Y170, ahead of the ca
 
 Two screw-mounted handholds have 18 x 18 mm openings with R3 corners. Four top-access M3 x 6 screws enter tray press nuts. The handholds end 6.2 mm ahead of the GPU noses. They remain attached during service, but their load capacity is unqualified.
 
-The module bolts directly to the lid sold with the RM53-502; no adapter plate is needed. Six diameter 4.5 mm floor holes at X40 and X400, Y80, Y242.5 and Y410 are the template for six M4 rivet nuts in that lid. M4 x 8 screws enter from inside the module before the cartridge goes in. Fit an even-thickness gasket around the perimeter so that tightening does not bow the floor. Remove the case's 5.25 inch cage and both side brackets, which block the two 195 x 65 mm cable passages. The lid's thickness, stiffening features and internal clearances have not been measured.
+The module bolts directly to the lid sold with the RM53-502. Six diameter 4.5 mm floor holes at X40 and X400, Y80, Y242.5 and Y410 are the template for six M4 rivet nuts in that lid. M4 x 8 screws enter from inside the module before the cartridge goes in. Fit an even-thickness gasket around the perimeter so that tightening does not bow the floor. Remove the case's 5.25 inch cage and both side brackets, which block the two 195 x 65 mm cable passages.
+
+The RM53-502 manual shows what lies under the lid once those three brackets are out. The six rivet nuts are at least 13 mm from the nearest case part sideways, and nothing stands below them for 57 mm. Four shelf tabs remain on the side walls, 11 to 12 mm below the lid top. They reach 6.6 mm under the outer edge of the passage at low X and 4.2 mm under the one at high X, which leaves 188 and 191 mm clear. Fit edge trim to those tabs as well as to the passages, and keep the cables off them.
+
+## Where the interface dimensions come from
+
+SilverStone publishes no CAD file or dimensioned drawing of the RM53-502. Its [manual](https://www.silverstonetek.com/downloads/Manual/case/Multi-RM53-502-Manual.pdf) (page 6) contains line drawings of the plan, front and side views. Each view was scaled from a dimension printed on it. The results then reproduce the published 440 x 220 x 485 mm size within 0.5 mm and the 15.875 / 12.7 mm rack-hole pattern within 0.02 mm. Readings are good to about ±0.3 mm. SilverStone can change the case without notice; the module floor is still used as the drilling template, so the lid holes follow the real parts.
+
+| Interface | Value | Source |
+|---|---|---|
+| RM53-502 lid | 1.0 mm steel, flat | Manual, page 6 front view; product photos |
+| Under the lid at the rivet nuts and passages | Clear except for the shelf tabs described above | Manual, page 6 plan and front views |
+| Above the lid, behind the case | Nothing: 220 mm high with or without the rear fan cage | [Product sheet](https://www.silverstonetek.com/upload/sstedm/rm53-502/RM53-502ProductSheet-EN.pdf) |
+| Rack ears of the case | Front face level with the door; slots 465.8 mm apart, against 465.1 on the module | Manual, pages 4 and 6 |
+| Case height position | Centered in its 5U space; a gasket about 1.5 mm thick when compressed lines up the module's slots | Manual, page 6 front view |
+| Rack opening | At least 450 mm; the module needs 448 | EIA-310, through IBM's rack specification |
+| Card | 266.7 x 111.8 x 40 mm, 1.23 kg, blower cooler | NVIDIA data sheet; Puget Systems |
+| Card power socket | On the nose, top corner | [NVIDIA quick-start guide](https://images.nvidia.com/aem-dam/en-zz/Solutions/design-visualization/quadro-product-literature/nvidia-rtx-pro-blackwell-online-qsg.pdf), page 11 |
+| Card bracket and seating height | Toe, notch, flange and slot pitch | PCI Express CEM 4.0 |
+| Backplane holes, thickness, slot-floor height | Photo estimates, about ±1 mm | **Measure the board before printing the adapters.** No metal part depends on them |
 
 ## Manufacturing and validation limits
 
@@ -78,7 +119,7 @@ The 9U steel models use inside bend radius equal to sheet thickness. Existing de
 
 The manufacturing pass converts service-panel threads to self-clinching nuts only where the seating annulus and edge allowance fit. Remaining formed threads are listed in the package report or described above. Installation pressure, sheet hardness, coating, grounding and hardware torque require process qualification.
 
-CAD checks cover nominal solid validity, changed-part intersections, preserved interface locations, individual and assembly STEP round trips, screw access and sampled service motions. Conservative swept prisms check the complete 300 mm vertical cartridge path against the retained rear closure, lid guides and their fasteners. Sampled checks include the remaining fixed parts. They do not establish load capacity, acceptable printed-part creep, thermal performance, cable bend radius, electrical safety or a flawless physical installation. No prototype is planned, so measure the purchased backplane, cards, case lid and rack before ordering, and fit everything unpowered first.
+CAD checks cover nominal solid validity, changed-part intersections, preserved interface locations, individual and assembly STEP round trips, screw access and sampled service motions. Conservative swept prisms check the complete 300 mm vertical cartridge path against the retained rear closure, lid guides and their fasteners. Sampled checks include the remaining fixed parts. They do not establish load capacity, acceptable printed-part creep, thermal performance, cable bend radius, electrical safety or a flawless physical installation. No prototype is planned, so fit everything unpowered first.
 
 ## Fan-carrier interfaces
 
@@ -86,4 +127,4 @@ The 9U chassis has three complete fan plates: 6x120, 2x180 and 3x120. Each plate
 
 The module's three front plates share their attachment pattern and mesh cover. Each configuration requires its matching fan plate and fan hardware. Shared STEP files preserve the formed-part handedness and store assembly placement separately.
 
-The front cover consists of a frame and stock mesh joined by twelve 3.2 mm large-flange blind rivets, with no washers. Their factory heads face inward, leaving 1.99 mm nominal clearance to the fan plate. The outside formed tails use a 6.5 mm diameter by 3 mm clearance envelope. Verify a sample riveted joint before production.
+The front cover consists of a frame and stock mesh joined by twelve 3.2 mm large-flange blind rivets. Their factory heads face inward, leaving 1.99 mm nominal clearance to the fan plate. The outside formed tails use a 6.5 mm diameter by 3 mm clearance envelope. Verify a sample riveted joint before production.

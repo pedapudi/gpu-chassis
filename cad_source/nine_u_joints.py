@@ -129,7 +129,7 @@ def front_cover(c, report):
     mesh['shape'] = recut_mesh(mesh['shape'].translate((0, shift, 0)), fixes, 4.5)
     mesh['mounting_hole_diameter_mm'] = 9.
     front, back = bounds(frame['shape'])[1], bounds(mesh['shape'])[4]
-    frame['notes'] = ('1.5 mm steel, flat; outer corners R12, opening corners R8. Twelve large-flange blind rivets hold the stock mesh with no washers. '
+    frame['notes'] = ('1.5 mm steel, flat; outer corners R12, opening corners R8. Twelve large-flange blind rivets hold the stock mesh. '
                       'Eight diameter 5.5 holes seat on the M4 standoffs; eight M4 x 6 screws remove the finished cover.')
     c.drop('Front_cover_metric_', 'Front_cover_M3_large_washer_', 'Front_cover_rivet_', 'Front_frame_M3x12_')
     for i, (x, z) in enumerate(rivets, 1):
@@ -198,7 +198,7 @@ def side_angles(c):
         left = side == 'left'
         add(c.parts, name, shape if left else shape.rotate(centre, centre + cq.Vector(0, 0, 1), 180), 'guides', 'fabricated', color='#aebbc6', thickness_mm=T,
             drawing_family='Cartridge_side_angle_left', notes='1.5 mm steel angle, R1.5 bend; two identical parts, one turned end for end. Four M3 nuts take the wall screws; an M4 nut '
-            'at either end takes the tray hold-down. Fixed to its own wall, so it needs no weld, washer or shim.')
+            'at either end takes the tray hold-down. Each angle screws to one wall.')
         x = HOLD_DOWN_X[0 if left else 1]
         for y in holds:
             c.nut(f'PEM_M4_side_angle_{side}_{y:g}', (x, y, DECK - T), (0, 0, 1), 'M4', name, 'guides')
@@ -222,7 +222,7 @@ def tray_and_panel(c):
     tools += [hx(x, 460, TRAY_SCREW_Z, 2.5, 'y') for x in screw_x]
     p = c.get(TRAY); p['shape'] = cut_all(shape, tools); p.pop('pieces', None)
     p.update(thickness_mm=T, notes='1.5 mm steel, R1.5 bends. The rear flange has 21 toe notches 13.2 wide and five holes tapped M3 for the rear panel; the front lip stiffens the tray. '
-             'Twelve M3 nuts: eight adapter and four handhold. Two 6 x 8 hold-down slots. No comb, channel or weld.')
+             'Twelve M3 nuts: eight adapter and four handhold. Two 6 x 8 hold-down slots.')
     c.drop('GPU_tray_spot_welded_channel_', 'Upper_bank_toe_receiver')
     panel = c.get(PANEL)
     panel['shape'] = cut_all(panel['shape'], [obround('y', (x, 470, TRAY_SCREW_Z), 7, 4., 'z') for x in screw_x])
@@ -239,7 +239,7 @@ def rear_mesh(c):
     fixes = mesh['mounting_holes_xz']; back = bounds(mesh['shape'])[4]; front = bounds(frame['shape'])[1]
     frame['shape'] = cut_all(frame['shape'], [hx(x, front, z, 3.3, 'y') for x, z in fixes])
     mesh['rivet_holes_xz'], mesh['mounting_holes_xz'] = fixes, []
-    mesh['notes'] = 'Cut stock 92725T3 with R3 corners; deburr. Perforation phase is illustrative. Six large-flange rivets hold it to the frame; it carries no structural load.'
+    mesh['notes'] = 'Cut stock 92725T3 with R3 corners; deburr. Perforation phase is illustrative. Six large-flange rivets hold it to the frame.'
     frame['notes'] = ('Flat 2 mm steel frame, front face Y491.5. Four diameter 3.4 holes join the integral body returns with 3.2 mm blind rivets; six diameter 3.3 holes take the '
                       'mesh rivets. Two holes tapped M3 take the lid retention screws. The frame stays installed during cartridge removal.')
     c.drop('Rear_mesh_M3x3_', 'Rear_mesh_M3_large_washer_')

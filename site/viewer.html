@@ -1,0 +1,34 @@
+<main data-mode="model">
+<div class="bar"><h1>__NAME__</h1>
+<div class="group" id="modes" role="group" aria-label="Layout"><button data-layout="model">3D model</button><button data-layout="drawings">Drawings</button><button data-layout="both">Side by side</button></div></div>
+<div class="work">
+<section id="stage" aria-label="3D model"><div id="model"></div>
+<div class="group views" role="group" aria-label="View direction"><button data-view="perspective">Corner</button><button data-view="front">Front</button><button data-view="rear">Rear</button><button data-view="top">Top</button></div>
+<p class="hint">Drag to rotate. Scroll to zoom. Click a part for its details.</p>
+<div id="busy" role="status"><img alt=""><p></p></div>
+<div id="selected" role="region" aria-label="Selected part" aria-live="polite" hidden></div></section>
+<section id="drawing" aria-label="Drawings"><div class="sheetbar"><div class="group" role="group" aria-label="Change sheet"><button id="previous" aria-label="Previous sheet">&larr;</button><button id="next" aria-label="Next sheet">&rarr;</button></div><select id="sheets" aria-label="Sheet"></select><div class="group" role="group" aria-label="Sheet zoom"><button id="zoomOut" aria-label="Zoom out">&minus;</button><button id="fit">Fit</button><button id="zoomIn" aria-label="Zoom in">+</button></div><a id="sheetDownload" target="_blank">Open sheet</a></div>
+<div id="sheet" tabindex="0" aria-label="Drawing sheet. Drag to move, scroll to zoom."><div><img alt="" draggable="false"></div></div></section>
+<aside id="panel" aria-label="Model controls">
+<fieldset id="fan"><legend>Fan option</legend></fieldset>
+<fieldset><legend>Show</legend>
+<label><input type="checkbox" id="reference" checked> GPUs and other components</label>
+<label><input type="checkbox" id="cables"> Cable and hose routes</label>
+<label><input type="checkbox" id="lid"> Lid</label>
+<label><input type="checkbox" id="mesh" checked> Front mesh cover</label>
+<label><input type="checkbox" id="crossbar" checked> Crossbar</label>
+<label><input type="checkbox" id="hardware"> Screws, nuts and rivets</label>
+<label><input type="checkbox" id="transparent"> See-through body and lid</label></fieldset>
+<section><h2>GPU cartridge</h2><button class="button quiet" id="lift" aria-pressed="false">Lift out the cartridge</button><small>Hides the lid, crossbar, retaining screws and cables, which come off before the cartridge.</small></section>
+<details><summary>Find a part</summary><ul id="partList"></ul></details>
+<section><h2>Files</h2><ul class="links">
+<li><a id="pdf" href="../__FAMILY__-drawings.pdf">Drawing book, PDF</a></li>
+<li><a id="step">Complete assembly, STEP</a></li>
+<li><a id="cartridgeStep">GPU cartridge, STEP</a></li>
+<li><a id="coverStep" href="../__BASE__/front_cover.step">Front mesh cover, STEP</a></li>
+<li><a id="parts">Every part, with quantities</a></li>
+<li><a id="crossbarInterface">Crossbar support holes, CSV</a></li></ul>
+<small>The crossbar has a pair of M3 threads for each GPU, for printed cable guides or supports.</small></section>
+</aside></div></main>
+<script src="../assets/three.min.js"></script><script src="../assets/OrbitControls.js"></script>
+<script>const chassis=__DATA__;</script><script src="../assets/viewer.js?rev=__SCRIPT__"></script>

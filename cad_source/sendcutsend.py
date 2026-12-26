@@ -35,9 +35,13 @@ LID_UNDERSIDE = H - T059
 # The lid hangs between the walls with a gap that covers the worst-case stack in scs-stackups.json.
 LID_GAP = 1.45
 CARTRIDGE_REAR = 485.0    # rear limit of the cartridge side returns and shelf end flanges
-SHELF_REAR = 483.5        # shelf plate and rear leg, clear of the rear rivet tails
-FRAME_FRONT = 491.5
-FRAME_REAR = FRAME_FRONT + T074
+SHELF_REAR = 483.5        # shelf plate and rear leg, clear of the rear frame's lip
+# The rear frame is a tray: its face is level with the wall ends, and its flanges and lip point forward.
+# They stop at FRAME_TIP, 6.5 behind the cartridge, so the cartridge lifts straight out.
+FRAME_REAR = 505.5
+FRAME_FRONT = FRAME_REAR - T074
+FRAME_RETURN = 14.
+FRAME_TIP = FRAME_REAR - FRAME_RETURN
 FRAME_BOTTOM, FRAME_TOP = 375.32, 440.   # 2.5 below the lid underside for the lid-height stack
 # Front plate: flat, 482.6 wide, so it is also the rack face. Two corner angles tie it to the walls.
 CORNER_SCREW_X = 10.3
@@ -59,12 +63,17 @@ LEDGE_TOP_X = (12., 24.)
 LID_PIN_Y = (118.2, 170.)
 LID_PIN_Z = 434.
 LID_RETENTION_Z = 431.5
-# The rear frame carries two rearward flanges, tapped for screws through the walls.
-FRAME_RETURN = 14.
-FRAME_TAP_Y = 9.2
+# Screws pass through the walls into threads in the frame's side flanges, 9.2 from the face so each hole clears the bend.
+FRAME_TAP_Y = FRAME_REAR - 9.2
+# The lip closes the gap between the frame and the bracket shelf. It stops short of the side bends, which leaves both bends clear.
+FRAME_LIP_X = (12., W - 12.)
+# Lower mesh rivets: the hole edge stays 6 from the lip's bend centerline.
+MESH_RIVET_LOW = FRAME_BOTTOM + 9.5
 REAR_JOINT_Z = (387.5, 428.)
 MCIO_CAP_SCREW_Z = 429.5
 ENTRY_TOP = 439.
+ENTRY_X = (150., 290.)
+CAP_WEB = 8.5
 LID_TABS = ((15., 35.), (W - 35., W - 15.))
 MCIO_NOTCH = 407.5
 SILL_RIVET_Y = 459.25
@@ -212,7 +221,7 @@ def u_body(m):
     t, r = T059, R059
     floor = bx(0, BODY_FRONT, BOTTOM, W, 485, BOTTOM + t)
     walls = [bx(x, BODY_FRONT, BOTTOM + t, x + t, 485, WALL_TOP) for x in (0, W - t)]
-    ext = [bx(x, 484.99, FRAME_BOTTOM, x + t, FRAME_FRONT + FRAME_RETURN, FRAME_TOP) for x in (0, W - t)]
+    ext = [bx(x, 484.99, FRAME_BOTTOM, x + t, FRAME_REAR, FRAME_TOP) for x in (0, W - t)]
     shape = form([floor] + walls + ext, [('y', (0, BOTTOM), (1, 1), dict(span=(BODY_FRONT, 485))), ('y', (W, BOTTOM), (-1, 1), dict(span=(BODY_FRONT, 485)))], t, r)
     tools = [cq.Workplane().add(box(x, 108.2, BOTTOM - 1, 195, 65, 5)).edges('|Z').fillet(6).val() for x in (15, 230)]
     tools += [hx(x, y, BOTTOM, 4.5, 'z') for x in (40, 400) for y in (80, 242.5, 410)]
@@ -222,7 +231,7 @@ def u_body(m):
     side += [(143.2, z, 3.4) for z in RESTRAINT_NUT_Z]
     side += [(y, ANGLE_WALL_Z, 3.4) for y in ANGLE_WALL_Y]
     # Diameter 4.5 absorbs the worst-case position error between the frame taps and the wall.
-    side += [(FRAME_FRONT + FRAME_TAP_Y, z, 4.5) for z in REAR_JOINT_Z]
+    side += [(FRAME_TAP_Y, z, 4.5) for z in REAR_JOINT_Z]
     tools += [through_x(y, z, d) for y, z, d in side]
     # Horizontal slots let each ledge slide +/-1 mm to meet the crossbar before its wall screws are tightened.
     tools += [obround('x', (x, 148.2, z), 6.5, 4.5, 'y') for z in LEDGE_WALL_Z for x in (0, W)]
@@ -331,7 +340,7 @@ def corner_angles(m, plate):
     for side, xw, ax in (('left', 0., (1, 0, 0)), ('right', W, (-1, 0, 0))):
         left = side == 'left'; name = 'Front_corner_angle_' + side
         notes = ('SCS .059 in CRS angle, R1.6 bend; left and right are mirror images. Four SCS M3 nuts take screws through the wall; three SCS-tapped '
-                 'M3 holes in the tabs take screws through the front plate. Fixed to its own wall, so it needs no shims.')
+                 'M3 holes in the tabs take screws through the front plate. Each angle screws to one wall.')
         x = CORNER_SCREW_X if left else W - CORNER_SCREW_X
         m.sheet(name, shape if left else shape.mirror('YZ', (W / 2, 0, 0)), 'shell', 1.5, notes, scs_taps=[[x, y, z] for z in CORNER_SCREW_Z])
         xn = 2 * t if left else W - 2 * t
@@ -352,7 +361,7 @@ def front_cover(m, plate):
     fixing, rivets = mesh['mounting_holes_xz'], frame['rivet_holes_xz']
     b = [v + (shift if k in (1, 4) else 0) for k, v in enumerate(bounds(frame['shape']))]
     shape = cut_all(frame['shape'].translate((0, shift, 0)), [hx(x, 0, z, 5.5, 'y') for x, z in fixing])
-    notes = ('SCS .059 in CRS cover frame, flat. Twelve large-flange blind rivets hold the stock mesh with no washers. Five diameter 5.5 holes seat '
+    notes = ('SCS .059 in CRS cover frame, flat. Twelve large-flange blind rivets hold the stock mesh. Five diameter 5.5 holes seat '
              'on the M4 standoffs in the front plate; five M4 x 6 screws remove the finished cover.')
     m.sheet(frame['name'], shape, frame['group'], 1.5, notes, old=frame['name'], rivet_holes_xz=rivets)
     mesh['shape'] = cut_all(mesh['shape'].translate((0, shift, 0)), [hx(x, 0, z, 9., 'y') for x, z in fixing])
@@ -404,7 +413,7 @@ def side_angles(m):
     shape = cut_all(shape, [hx(0, y, ANGLE_WALL_Z, fab.SCS_NUTS['M3']['hole'], 'x') for y in ANGLE_WALL_Y]
                     + [hx(HOLD_DOWN_X[0], y, zt, fab.SCS_NUTS['M4']['hole'], 'z') for y in holds])
     notes = ('SCS .059 in CRS angle, R1.6 bend; two identical parts, one turned end for end. Four SCS M3 nuts take the wall screws; two SCS M4 nuts '
-             'take the tray hold-down at either end. Fixed to its own wall, so it needs no shims. Fit after the rear sill.')
+             'take the tray hold-down at either end. Each angle screws to one wall. Fit after the rear sill.')
     m.drop(lambda q: q['name'].startswith(('Bolted_folded_side_bearing', 'Front_bearing_angle_spot_welded', 'Side_ledge_M3', 'PEM_M3_Bolted_folded_side_bearing', 'PEM_M4_Front_bearing_angle', 'Tray_M4x8_hold_down_')))
     centre = cq.Vector(W / 2, mid, 0)
     for side, xw, xn, ax in (('left', 0., 2 * t, (1, 0, 0)), ('right', W, W - 2 * t, (-1, 0, 0))):
@@ -537,7 +546,7 @@ def tray(m, handhold_x):
     tools += [hx(x, 460, TRAY_SCREW_Z, fab.SCS_TAP['hole'], 'y') for x in tray_screw_x()]
     shape = cut_all(shape, tools)
     notes = ('SCS .059 in CRS tray, R1.6 bends. The rear flange has 21 toe notches 13.2 wide and five SCS-tapped M3 holes for the rear panel; the front '
-             'lip stiffens the tray. Twelve SCS M3 nuts: eight adapter and four handhold. Two 6 x 8 hold-down slots. No comb, stiffener or rivet.')
+             'lip stiffens the tray. Twelve SCS M3 nuts: eight adapter and four handhold. Two 6 x 8 hold-down slots.')
     p = m.sheet('GPU_tray_two_side_bends', shape, 'cassette', 1.5, notes, old='GPU_tray_two_side_bends', moving=True)
     p['scs_taps'] = [[x, y1, TRAY_SCREW_Z] for x in tray_screw_x()]
     m.drop(lambda q: q['name'].startswith(('Adapter_tray_PEM_M3_', 'GPU_tray_spot_welded_channel_', 'Upper_bank_toe_receiver')))
@@ -649,66 +658,70 @@ def rear_panel(m):
 # ------------------------------------------------------------------ rear closure
 
 def rear_closure(m):
-    """.074 in frame with two rearward flanges screwed to the walls, the cable-entry base and the lengthened cap.
-
-    The frame is 0.12 thinner than before, so the mesh, washers and entry parts behind it move 0.12 forward.
-    """
+    """.074 in frame level with the wall ends, its two mesh blanks, and the cable-entry base and cap."""
     s = T074
-    shift = FRAME_REAR - 493.5
+    shift = FRAME_REAR - 493.5  # the baseline mesh sits on a face at Y493.5
     old = m.get('Fixed_rear_mesh_frame')
     xl, xr = 1.8, W - 1.8
-    frame = union([bx(xl, FRAME_FRONT, FRAME_BOTTOM, xr, FRAME_REAR, FRAME_TOP)] + [bx(x, FRAME_FRONT, FRAME_BOTTOM, x + s, FRAME_FRONT + FRAME_RETURN, FRAME_TOP) for x in (xl, xr - s)])
-    for x, d in ((xl, 1), (xr, -1)):
-        frame = fold(frame, [], 'z', (x, FRAME_FRONT), (d, 1), s, R074)
+    face = bx(xl, FRAME_FRONT, FRAME_BOTTOM, xr, FRAME_REAR, FRAME_TOP)
+    flanges = [bx(x, FRAME_TIP, FRAME_BOTTOM, x + s, FRAME_REAR, FRAME_TOP) for x in (xl, xr - s)]
+    lip = bx(FRAME_LIP_X[0], FRAME_TIP, FRAME_BOTTOM, FRAME_LIP_X[1], FRAME_REAR, FRAME_BOTTOM + s)
+    frame = form([face, lip] + flanges, [('z', (xl, FRAME_REAR), (1, -1)), ('z', (xr, FRAME_REAR), (-1, -1)),
+                                         ('x', (FRAME_REAR, FRAME_BOTTOM), (-1, 1), dict(span=FRAME_LIP_X, relief=True))], s, R074)
     for xa, xb in ((22, 120), (320, 418)):
         frame = frame.cut(cq.Workplane(obj=bx(xa, FRAME_FRONT - 1, FRAME_BOTTOM + 12, xb, FRAME_REAR + 1, FRAME_TOP - 13)).edges('|Y').fillet(3).val())
     for a, b in ((12, 37), (403, 428)):
         frame = frame.fuse(bx(a, FRAME_FRONT, FRAME_TOP - 19, b, FRAME_REAR, FRAME_TOP)).clean()
-    frame = frame.cut(bx(150, FRAME_FRONT - 1, MCIO_NOTCH, 290, FRAME_REAR + 1, FRAME_TOP + 5))
-    mesh_fix = {i: [tuple(v) for v in m.get(f'Stock_hex_rear_mesh_{i}')['mounting_holes_xz']] for i in (1, 2)}
+    frame = frame.cut(bx(ENTRY_X[0], FRAME_FRONT - 1, MCIO_NOTCH, ENTRY_X[1], FRAME_REAR + 1, FRAME_TOP + 5))
+    stock_fix = {i: m.get(f'Stock_hex_rear_mesh_{i}')['mounting_holes_xz'] for i in (1, 2)}
+    mesh_fix = {i: [(x, z if z > MCIO_NOTCH else MESH_RIVET_LOW) for x, z in v] for i, v in stock_fix.items()}
     taps = [(x, MCIO_NOTCH - 6) for x in (143, 297)]
     nuts = [(25, LID_RETENTION_Z), (W - 25, LID_RETENTION_Z)] + [(x, MCIO_CAP_SCREW_Z) for x in (143, 297)]
     tools = [hx(x, FRAME_FRONT, z, fab.SCS_TAP['hole'], 'y') for x, z in taps]
     tools += [hx(x, FRAME_FRONT, z, fab.SCS_NUTS['M3']['hole'], 'y') for x, z in nuts]
     tools += [hx(x, FRAME_FRONT, z, 3.3, 'y') for v in mesh_fix.values() for x, z in v]
-    tools += [through_x(FRAME_FRONT + FRAME_TAP_Y, z, fab.SCS_TAP['hole']) for z in REAR_JOINT_Z]
+    tools += [through_x(FRAME_TAP_Y, z, fab.SCS_TAP['hole']) for z in REAR_JOINT_Z]
     frame = cut_all(frame, tools)
-    notes = ('SCS .074 in CRS frame, front face Y491.5, with a 14 mm rearward flange on each side, R1.6 bends. Two SCS-tapped M3 holes per flange take '
-             'screws through the walls; two more take the cable-entry base. Eight diameter 3.3 holes take the mesh rivets; four SCS M3 nuts on the '
-             'front face take the lid retention and cap screws. The frame stays installed during cartridge removal.')
+    notes = ('SCS .074 in CRS frame, level with the wall ends. Three R1.6 bends: 14 mm forward flanges at the sides and a 14 mm lip along the bottom. '
+             'SCS-tapped M3 holes take the wall screws and the cable-entry base; four SCS M3 nuts on the inner face take the lid and cap screws.')
     m.sheet('Fixed_rear_mesh_frame', frame, 'rear_vent', 2.0, notes, old='Fixed_rear_mesh_frame', fixed_mesh_frame=old.get('fixed_mesh_frame'),
-            scs_taps=[[x, FRAME_FRONT, z] for x, z in taps] + [[x, FRAME_FRONT + FRAME_TAP_Y, z] for x in (xl, xr) for z in REAR_JOINT_Z])
+            scs_taps=[[x, FRAME_FRONT, z] for x, z in taps] + [[x, FRAME_TAP_Y, z] for x in (xl, xr) for z in REAR_JOINT_Z])
     m.drop(lambda q: q['name'].startswith('Rear_frame_rivet_'))
     for side, x, ax in (('left', 0., (1, 0, 0)), ('right', W, (-1, 0, 0))):
         for z in REAR_JOINT_Z:
-            m.screw(f'Rear_frame_M3x6_{side}_{z:g}', (x, FRAME_FRONT + FRAME_TAP_Y, z), ax, 'M3', 6, 'Fixed_rear_mesh_frame', 'rear_frame_mounts')
+            m.screw(f'Rear_frame_M3x6_{side}_{z:g}', (x, FRAME_TAP_Y, z), ax, 'M3', 6, 'Fixed_rear_mesh_frame', 'rear_frame_mounts')
     # Large-flange rivets hold each mesh blank; set them on the bench before the frame goes on.
     m.drop(lambda q: q['name'].startswith(('Rear_mesh_M3x3_', 'Rear_mesh_M3_large_washer_')))
     for i, fixes in mesh_fix.items():
         mesh = m.get(f'Stock_hex_rear_mesh_{i}')
         # The upper outer notches deepen 2 mm to clear the longer lid tabs.
-        mesh['shape'] = mesh['shape'].translate((0, shift, 0)).cut(union([bx(a, FRAME_REAR - 1, FRAME_TOP - 19, b, FRAME_REAR + 2, FRAME_TOP + 2) for a, b in ((12, 37), (403, 428))])).clean()
+        blank = mesh['shape'].translate((0, shift, 0)).fuse(union([cyl(x, FRAME_REAR, z, 1.7, .9144, (0, 1, 0)) for x, z in stock_fix[i]]))
+        blank = blank.cut(union([bx(a, FRAME_REAR - 1, FRAME_TOP - 19, b, FRAME_REAR + 2, FRAME_TOP + 2) for a, b in ((12, 37), (403, 428))]))
+        mesh['shape'] = cut_all(blank, [hx(x, FRAME_REAR, z, 3.3, 'y') for x, z in fixes])
         mesh['blank_notches_xz'] = [[12. if n[0] < 220 else 403., FRAME_TOP - 19, 25., 24] for n in mesh['blank_notches_xz']]
         mesh['rivet_holes_xz'], mesh['mounting_holes_xz'] = fixes, []
+        mesh['notes'] = 'Cut stock 92725T3 with R3 corners; deburr. Perforation phase is illustrative. Four large-flange rivets hold it to the frame.'
         for x, z in fixes:
             m.rivet(f'Rear_mesh_rivet_{x:g}_{z:g}', (x, FRAME_REAR + .9144, z), (0, -1, 0), .9144 + s, LARGE_FLANGE_RIVET, 'rear_frame_mounts')
-    # Cable entry: base on the frame, cap web on the base, 8.5 mm cap flange.
+    # Cable entry: base on the frame, cap web on the base. The cap's stiffening flange passes forward through the notch.
     base_y = FRAME_REAR
     top = ENTRY_TOP
-    base = bx(138, base_y, FRAME_BOTTOM, 302, base_y + T059, top).cut(bx(150, base_y - 1, MCIO_NOTCH, 290, base_y + 3, top + 1))
+    base = bx(138, base_y, FRAME_BOTTOM, 302, base_y + T059, top).cut(bx(ENTRY_X[0], base_y - 1, MCIO_NOTCH, ENTRY_X[1], base_y + 3, top + 1))
     base = cut_all(base, [hx(x, base_y, z, 3.4, 'y') for x in (143, 297) for z in (MCIO_NOTCH - 6, MCIO_CAP_SCREW_Z)])
     m.sheet('Rear_MCIO_lower_U_frame_140x35_entry', base, 'external_entry', 1.5,
-            'SCS .059 in CRS flat frame. 140 wide x 33.9 high opening below the cap. Two M3 x 5 base screws into SCS taps; two cap screw clearance holes.',
+            f'SCS .059 in CRS flat frame. Opening 140 wide, {top - CAP_WEB - MCIO_NOTCH:g} high with the cap fitted and {LID_UNDERSIDE - MCIO_NOTCH:g} high with it removed. '
+            'Two M3 x 5 base screws into SCS taps; two cap screw clearance holes.',
             old='Rear_MCIO_lower_U_frame_140x35_entry', color='#304553')
     t, r = T059, R059
     cy = base_y + T059
-    strip = bx(138, cy, top - 8.5, 302, cy + t, top)
+    outer = cy + t; tongue = (ENTRY_X[0] + 2, ENTRY_X[1] - 2)
+    strip = bx(138, cy, top - CAP_WEB, 302, outer, top)
     legs = [bx(a, cy, top - 22, a + 10, cy + t, top) for a in (138, 292)]
-    flange = bx(138, cy, top - t, 302, cy + 8.5, top)
-    cap = form([strip, flange] + legs, [('x', (cy, top), (1, -1))], t, r)
+    flange = bx(tongue[0], outer - 8.5, top - t, tongue[1], outer, top)
+    cap = form([strip, flange] + legs, [('x', (outer, top), (-1, -1), dict(span=tongue, relief=True))], t, r)
     cap = cut_all(cap, [hx(x, cy, MCIO_CAP_SCREW_Z, 3.4, 'y') for x in (143, 297)])
     m.sheet('Rear_MCIO_removable_folded_brush_cap', cap, 'external_entry', 1.5,
-            'SCS .059 in CRS cap, R1.6 bend, 8.5 mm flange with a full-width 8.5 mm web for flange contact. Remove two M3 x 8 screws for connector passage.',
+            'SCS .059 in CRS cap, R1.6 bend. The 8.5 mm flange points forward through the notch and stiffens the 8.5 mm web. Remove two M3 x 8 screws for connector passage.',
             old='Rear_MCIO_removable_folded_brush_cap', color='#304553')
     m.drop(lambda q: q['name'].startswith(('Rear_MCIO_cap_M3x', 'Rear_MCIO_base_M3x', 'Rear_MCIO_lower_brush', 'Rear_MCIO_upper_brush')))
     for x in (143, 297):
@@ -718,7 +731,11 @@ def rear_closure(m):
         m.screw(f'Rear_MCIO_base_M3x5_{x}', (x, base_y + T059, MCIO_NOTCH - 6), (0, -1, 0), 'M3', 5, 'Fixed_rear_mesh_frame', 'entry_fasteners')
     brush = dict(role='reference', group='brush', color='#303a41', visible=True, moving=False)
     m.parts.append(dict(name='Rear_MCIO_lower_brush_strip', shape=bx(150, base_y + .2, MCIO_NOTCH, 290, base_y + 1.2, 425), **brush))
-    m.parts.append(dict(name='Rear_MCIO_upper_brush_strip', shape=bx(150, base_y + .2, 425, 290, base_y + 1.2, top - 8.5 - .5), **brush))
+    m.parts.append(dict(name='Rear_MCIO_upper_brush_strip', shape=bx(150, base_y + .2, 425, 290, base_y + 1.2, top - CAP_WEB - .5), **brush))
+    # Reference route for one external cable: through the middle of the opening, over the cards, then down between two GPU power plugs.
+    from build_chassis import tube
+    zc = (MCIO_NOTCH + top - CAP_WEB) / 2
+    m.get('External_MCIO_rear_entry_optional_route')['shape'] = tube([(220, 540, zc), (220, 180, zc), (333, 180, zc), (333, 180, 273.2), (333, 193.7, 273.2)], 3)
 
 
 PANEL = 'Full_width_twenty_one_slot_rear_with_side_returns'
@@ -774,9 +791,9 @@ def apply(parts, report, finish='recommended'):
     report['fixed_rear_closure'].update(
         rear_frame_inner_y_mm=FRAME_FRONT, frame_thickness_mm=T074, rivet_holes_xz_mm=None, rivet_catalog=None, grip_stack_mm=None,
         attachment='Four M3 x 6 screws through the walls into SCS-tapped holes in the frame flanges', hole_diameter_mm=4.5,
-        wall_screws_yz_mm=[[FRAME_FRONT + FRAME_TAP_Y, z] for z in REAR_JOINT_Z], return_inside_radius_mm=R074, return_width_mm=FRAME_RETURN,
+        wall_screws_yz_mm=[[FRAME_TAP_Y, z] for z in REAR_JOINT_Z], frame_face_y_mm=FRAME_REAR, flange_tip_y_mm=FRAME_TIP, return_inside_radius_mm=R074, return_width_mm=FRAME_RETURN,
         rear_return_tangent_y_mm=None, rivet_tail_front_y_mm=FRAME_FRONT - 3., cartridge_rear_y_mm=dict(side_returns=CARTRIDGE_REAR, shelf=SHELF_REAR),
-        lid_rear_y_mm=round(FRAME_REAR + T059, 3), lid_retention='Two M3 x 6 screws through 3.4 x 10.7 tab slots into SCS nuts on the frame front face',
+        lid_rear_y_mm=round(FRAME_REAR + T059, 3), lid_retention='Two M3 x 6 screws through 3.4 x 10.7 tab slots into SCS nuts on the inner face of the frame',
         installation='Rivet the mesh to the frame on a bench, then screw the frame between the walls before installing the cartridge, lid or cable entry.')
     report['front_carrier_side_joints'] = dict(attachment='Front corner angles', wall_screws_yz_mm=[[CORNER_WALL_Y, z] for z in CORNER_WALL_Z],
                                                plate_screws_xz_mm=[[x, z] for x in (CORNER_SCREW_X, W - CORNER_SCREW_X) for z in CORNER_SCREW_Z])

@@ -2,7 +2,7 @@
 
 The manufacturing package contains a 9U full chassis and a 5U GPU module for the SilverStone RM53-502. The module is drawn for SendCutSend; its process rules, joints, finishes and tolerance stacks are in [SENDCUTSEND.md](SENDCUTSEND.md), which governs wherever a module value differs from this document. Sections that do not name the module describe the 9U. Both designs have a nominal 440 x 485 mm footprint. The full chassis is 399.25 mm high; the module is 221.75 mm high and starts at Z222.25 in the combined assembly. The 9U rear returns add 6.5 mm beyond the footprint and its lid adds 10 mm. The GPU carrier retains twenty-one rear bracket positions, for eight dual-slot GPUs and five covered positions.
 
-Each chassis has one drawing book covering its fan variants. Drawings show complete part outlines, critical interface dimensions and hole-family callouts. The feature-centers CSV supplies exact circular-feature coordinates without hundreds of schedule pages. Nominal formed STEP geometry controls the remaining cut paths. Production tolerances, bend tooling and supplier interfaces require approval before cutting metal.
+Each chassis has one drawing book covering its fan variants. Drawings show complete part outlines, critical interface dimensions and hole-family callouts. The feature-centers CSV lists the coordinates of every circular feature. Nominal formed STEP geometry controls the remaining cut paths. Production tolerances, bend tooling and supplier interfaces require approval before cutting metal.
 
 ## Printed adapters carry the backplane
 
@@ -16,32 +16,32 @@ Print flat using unfilled flame-retardant polycarbonate with documented temperat
 
 Eight M3 x 12 screws attach the two adapters to press nuts in the steel tray at Y220 and Y420. The PCB covers these screws, so align the prints first. Leave the screws snug, fit the board with a card at each end, and fit those cards' bracket screws; the print's 4.5 mm holes let it move up to 0.75 mm into line. Then lift the cards and board off without disturbing the prints, and tighten all eight screws.
 
-Ten self-clinching #6-32 standoffs, 9.525 mm long (PEM SO-632-12), are pressed into the 2 mm motherboard tray and end at the board underside, Z16. Ten #6-32 x 1/4 in screws hold the board; there are no loose spacers or washers. #6-32 is the usual PC board screw. An M3 standoff would bear on only 0.1 mm of steel around the board's 3.96 mm holes. The tray bolts to four floor bosses with M3 x 6 screws, so the board can be fitted on a bench.
+Ten self-clinching #6-32 standoffs, 9.525 mm long (PEM SO-632-12), are pressed into the 2 mm motherboard tray and end at the board underside, Z16. Ten #6-32 x 1/4 in screws hold the board. #6-32 is the usual PC board screw. An M3 standoff would bear on only 0.1 mm of steel around the board's 3.96 mm holes. The tray bolts to four floor bosses with M3 x 6 screws, so the board can be fitted on a bench.
 
 ## One folded sheet spans the walls at a time
 
 The body and the parts between its walls each vary by up to about ±0.76 mm in width at common shop tolerances, so a part drawn to touch both walls may not go in. Four rules make the 9U tolerant of that:
 
 - **Clearance.** The fan plate, lower rear panel, GPU tray and lid returns are at least 0.8 mm clear of each wall. The GPU rear panel is 0.8 mm clear on one side and 0.5 mm on the other, where its end aperture sits beside the bend. Tightening a side screw pulls the wall in to close the gap. The lowest wall screws of the fan plate are at Z60, because the wall is too stiff to move near the floor bend.
-- **Side angles.** Two identical 1.5 mm angles carry the GPU cartridge, each fixed to its own wall by four M3 x 5 screws. They need no weld, washer or shim, and the wall spacing does not affect them.
-- **Folded parts, not welded ones.** The GPU tray is one 1.5 mm sheet with four flanged edges. Its rear flange has the 21 toe notches and five holes tapped M3 for the rear panel, and its front lip stiffens it. The fan plate and the lower rear panel are each one folded sheet, including their side returns.
+- **Side angles.** Two identical 1.5 mm angles carry the GPU cartridge, each fixed to its own wall by four M3 x 5 screws. The wall spacing does not affect them.
+- **Folded parts.** The GPU tray is one 1.5 mm sheet with four flanged edges. Its rear flange has the 21 toe notches and five holes tapped M3 for the rear panel, and its front lip stiffens it. The fan plate and the lower rear panel are each one folded sheet, including their side returns.
 - **Adjustment.** The GPU rear panel moves ±2 mm vertically on slots in the walls and in the panel. Seat the cards, set the bracket shelf on their brackets, then tighten the five tray screws and four side screws.
 
 The lower rear panel has a foot that is spot welded to the body floor before finishing. Its lower retention flange and toe receiver, and the lid's two return strips, are also welded.
 
 ## A stock mesh cover protects the fan plate
 
-The front consists of a steel fan carrier, separate screw-mounted rack ears, and a removable mesh cover. The fan carrier takes the fan loads. The mesh is cut from pre-perforated steel stock; its thousands of openings are not custom laser cuts.
+The front consists of a steel fan carrier, separate screw-mounted rack ears, and a removable mesh cover. The fan carrier takes the fan loads. The mesh is cut from pre-perforated steel stock.
 
 The rack ears' side screws are M4 countersunk flat heads, seated flush in the 3 mm flange, because pan heads would make the chassis wider than a standard rack opening. The 3 mm rack ears have R5 exposed front corners and R3 corners at the rear ends of their side flanges. Rack-hole centers and mounting flanges retain their specified positions. Deburr both sheet faces and break every exposed edge by 0.3-0.5 mm; corner radii alone do not remove sharp cut edges.
 
-The front cover is one removable assembly: a 1.5 mm steel frame riveted to stock mesh. The frame overlaps each mesh edge by 16 mm. M4 x 6 screws attach the finished cover to standoffs pressed into the fan plate: eight on the 9U, five on the module. Nothing else comes loose.
+The front cover is one removable assembly: a 1.5 mm steel frame riveted to stock mesh. The frame overlaps each mesh edge by 16 mm. M4 x 6 screws attach the finished cover to standoffs pressed into the fan plate: eight on the 9U, five on the module.
 
 Assemble the cover on a bench:
 
 1. Cut the frame and stock mesh to the outlines on sheet 5. Round the frame's outer corners to R12 and its opening to R8. Round the mesh corners to R8, then remove burrs from every cut edge.
 2. Place the frame face down and center the mesh behind it. The mesh edge sits 4 mm inside the frame's outer edge. Clamp the pieces together. Use the frame as a template to clear the mesh at the rivet and mounting positions.
-3. Insert each 3.2 mm large-flange blind rivet from the mesh side, through the mesh and frame, and pull it with a suitable hand tool. Its 9.5 mm head bridges the mesh openings, so no washer is needed. The factory head faces the fans; the formed tail appears on the outside of the frame.
+3. Insert each 3.2 mm large-flange blind rivet from the mesh side, through the mesh and frame, and pull it with a suitable hand tool. Its 9.5 mm head bridges the mesh openings. The factory head faces the fans; the formed tail appears on the outside of the frame.
 4. Check a sample joint before riveting the cover. The nominal grip stack is 2.4144 mm; choose a rivet that accepts 1.6–3.2 mm. The modeled outside tail reserves a 6.5 mm diameter by 3 mm clearance envelope; its final shape depends on installation.
 5. Seat the frame on the standoffs and start every M4 x 6 screw before tightening evenly.
 
@@ -79,7 +79,7 @@ A 2 mm steel perimeter frame carries the rear closure loads. Cut the rear screen
 
 Rivet the mesh to the frame first. Then set the four frame rivets from outside the body, before installing the cartridge or lid. The factory heads face outward. The formed tails face inward and must fit within the modeled diameter 6.5 x 4.5 mm envelope. Use McMaster 97525A218 with a 3.5 mm grip stack and diameter 3.4 holes. Use a stainless-rivet-rated tool. Confirm tool access and the formed tail on a coupon. The rear frame and its mesh are permanent.
 
-Six large-flange rivets hold the mesh to the frame without washers; the nominal grip is 2.91 mm. Mesh upper-corner notches clear the lid tabs. The module's rear frame is screwed to its walls instead and has two screen blanks beside a cable entry; see [SENDCUTSEND.md](SENDCUTSEND.md).
+Six large-flange rivets hold the mesh to the frame; the nominal grip is 2.91 mm. Mesh upper-corner notches clear the lid tabs. The module's rear frame is screwed to its walls instead and has two screen blanks beside a cable entry; see [SENDCUTSEND.md](SENDCUTSEND.md).
 
 The module has 61.14 mm from the GPU envelope top to the lid underside, so an 80 mm fan cannot fit above the cards. The full chassis has 88.64 mm. Five nominal 80 x 80 x 25 mm rear fan envelopes fit across the full chassis clear of the modeled component and cable references at Z310.5. Dedicated fan mounts and a suitable open frame would be required; rear GPU exhaust fans are not included in this package. Fixed internal fan bodies would also obstruct lifting the cartridge and would have to be removed for service. An external fan bracket could preserve the lift path but would add at least the fan depth behind the chassis; this option is not modeled.
 
@@ -89,7 +89,7 @@ The two tray handholds bolt to captive M3 tray nuts with four top-access M3 x 6 
 
 The 9U crossbar occupies Y133.2-163.2; its rear face is 37.2 mm ahead of the reference GPU noses at Y200.4. The fixed ledges end at Y159.7, leaving 40.7 mm to the GPU noses. Its underside remains 16.39 mm above the GPU envelope. These are nominal envelope clearances, before fabrication tolerances.
 
-The crossbar rear face has eight pairs of captive M3 x 0.5 threads, one pair per GPU. Each pair is 12 mm wide; pair centers repeat at 40.64 mm. Sixteen McMaster 95185A530 press nuts are included in the assembly. The package contains no generic finger, foam pad or support screw.
+The crossbar rear face has eight pairs of captive M3 x 0.5 threads, one pair per GPU. Each pair is 12 mm wide; pair centers repeat at 40.64 mm. Sixteen McMaster 95185A530 press nuts are included in the assembly.
 
 The attachment axes are 8.5 mm above the crossbar bottom, on its rear face at local Y30. Pair centers start at local X59.715; hole positions are X53.715 and X65.715 plus multiples of 40.64. Local origin is the lower-front-left corner of the crossbar envelope. Each configuration includes crossbar-interface.csv and crossbar-interface.json with local and assembly coordinates. The sheet-2 drawing shows the interface on the bar.
 
@@ -119,7 +119,7 @@ Custom supports must clear the lid and permit removal of the bar before GPU extr
 | M3 x 12 pan-head Phillips screw | [92005A122](https://www.mcmaster.com/92005A122/) | Printed-adapter fasteners |
 | M4 x 8 pan-head Phillips screw | [92005A218](https://www.mcmaster.com/92005A218/) | Per configuration |
 | M4 x 10 flat-head screw, 90 degree, ISO 7046-1 | Item number not verified; order by specification | Rack-ear side screws; the heads sit flush in 8.8 mm countersinks |
-| M4 flat-flange rivet nut | Choose the grip range from the measured RM53-502 lid | Six per module, fitted in the purchased lid |
+| M4 flat-flange rivet nut | Order by specification; the grip range must include the 1.0 mm RM53-502 lid | Six per module, fitted in the purchased lid |
 
 The parts list on sheet 2 of each drawing book has a linked McMaster-Carr column. The companion CSVs include the same item numbers and supplier URLs. Quantities count installed pieces, not sales packs; round purchases to the catalog pack sizes. Custom sheet-metal and printed components are marked “Custom part.” PSU and plastic fan screws are marked “Supplier screw” because their threads and permitted penetration depend on the purchased equipment.
 
@@ -129,7 +129,7 @@ Catalog dimensions were checked on 2026-10-08. Stock availability changes. The M
 
 ## Installation and inspection
 
-1. Measure the purchased backplane, the RM53-502 lid and the rack opening. Fixture the rear slot bank to the PCB socket datums before fastening the adapter.
+1. Measure the backplane's mounting holes, thickness and slot-floor height before printing the adapters. No metal part depends on them. Fixture the rear slot bank to the PCB socket datums before fastening the adapter.
 2. Cut and bend the panels. Install press nuts while both sheet faces are accessible. Assemble the body, fixed rear frame, stock rear mesh and rack ears. For the upper module, use the finished floor as the template for the RM53-502 lid, fit its rivet nuts, and bolt the empty body to it before the side angles go in.
 3. In the full chassis, fit the board to its tray on a bench, lower the tray onto the floor bosses, then fit the cooler and retimers. Install the PSU, then the lower rear fans, then the two cartridge side angles, which overhang the board tray and PSU. Install the external MCIO entry frame after the retimers; remove that frame for straight-driver access to the lower card-bracket screws.
 4. Prepare the GPU cartridge on a bench. Print the adapters to the measured height, fit the inserts, screw the adapters to the tray, then fit the backplane. Fit the GPUs, blank covers and rear bracket screws, then set the bracket shelf on the seated brackets and tighten the rear panel.

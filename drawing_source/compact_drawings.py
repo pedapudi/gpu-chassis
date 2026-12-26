@@ -168,7 +168,7 @@ def assembly(book,parts,report,modular):
     height=221.75 if modular else 399.25
     for text in [TEXT.get('footprint',f'Nominal footprint 440 W x 485 D; height {height:g}. Rear returns add 6.5 depth; lid adds 10. Rack face 482.6 W. Front frame projects 5.5; front fastener envelopes reach 8.6.'),
         TEXT.get('order','Assembly order: spot weld the lower rear panel to the body floor before finishing. Rivet the rear mesh to its frame, then the frame to the empty body. Fit the board to its tray on a bench and lower the tray onto the floor bosses. Fit the lower fans, PSU, front fan plate, rack ears and side angles. On a bench, fit prints, PCB, GPUs and rear panel to the GPU tray. Seat the cartridge, connect cables, then fit crossbar, lid and front cover.'),
-        TEXT.get('service','Cartridge service: remove lid and crossbar, disconnect cables, release two front M4 and four rear-side M3 screws, then lift. The rear mesh frame stays installed. For PCB service, remove GPUs and eleven top M3 x 8 screws. There are no loose spacers, washers or shims.'),
+        TEXT.get('service','Cartridge service: remove lid and crossbar, disconnect cables, release two front M4 and four rear-side M3 screws, then lift. The rear mesh frame stays installed. For PCB service, remove GPUs and eleven top M3 x 8 screws.'),
         ('RM53-502 lid: use the finished module floor as the template for two cable passages and six M4 rivet-nut holes. Remove the case 5.25 inch cage and both side brackets. Support the loaded assembly on a shelf rated for at least 70 kg.' if modular else
          'Motherboard: ten pressed #6-32 standoffs in the tray hold the board; use #6-32 x 1/4 in screws. Retimers and MCIO cables occupy the lower PCIe slots. External MCIO uses the separate rear entry. Support the loaded chassis on a shelf rated for at least 70 kg.')]:
         y=paragraph(c,text,55,y,W-110,12)
@@ -222,7 +222,7 @@ def interfaces(book,parts,report,modular):
         body=next(p for p in parts if p['name'].startswith('Upper_module_U_body_'));base=bounds(body['shape'])[2]
         mp=projection(c,[body['shape']],(35,85,870,415),axis=2)
         leader(c,mp((400,410,base)),'6 x diameter 4.5 mounting holes: X40 / X400 at Y80, Y242.5 and Y410.',935,470,680)
-        paragraph(c,'Module mounting: lay the finished floor on the lid supplied with the RM53-502, mark both 195 x 65 cable passages and six holes, then fit M4 flat-flange rivet nuts in the lid. Six M4 x 8 screws enter from inside the module. Fit an even-thickness perimeter gasket. Lid thickness and case interference are not measured.',935,365,680,13)
+        paragraph(c,'Module mounting: lay the finished floor on the lid supplied with the RM53-502, mark both 195 x 65 cable passages and six holes, then fit M4 flat-flange rivet nuts in the lid. Six M4 x 8 screws enter from inside the module. The lid is 1.0 mm steel; choose rivet nuts whose grip range includes it. Fit an even-thickness perimeter gasket.',935,365,680,13)
         paragraph(c,TEXT.get('entry','Rear MCIO opening is 140 x 35 with its top cap removed. Disconnect external cables before extraction; the rear screen and entry frame stay installed. M3 x 3 base screws and M3 x 5 cap screws stay flush with or behind the inner frame face.'),935,230,680,12)
     sup=report['backplane_support'];paragraph(c,f"GPU seating: tray top Z{fmt(sup['tray_top_z_mm'])} + 19.95 printed adapter = PCB underside Z{fmt(sup['PCB_underside_z_mm'])}. Card edge seats 3.40 above the PCB top; bracket shelf top is 104.86 above the card edge (PCI CEM).",55,65,W-110,10)
 
@@ -336,7 +336,7 @@ def parts_list(book, variants, detail_parts, root, modular):
     assert yy > 260, ('Hardware list exceeds available height', yy)
     with (root/(family+'-hardware-list.csv')).open('w') as f:
         writer = csv.DictWriter(f, fieldnames=list(hardware_rows[0])); writer.writeheader(); writer.writerows(hardware_rows)
-    paragraph(c, TEXT.get('hardware_note','Sixteen M3 press nuts on the crossbar are included. Custom printed supports and their screws are separate. Metric M3 x 0.5 / M4 x 0.7 threads; the motherboard uses #6-32. Large-flange rivets hold the front and rear mesh without washers; four 97525A218 rivets join the rear frame to the body. Machine screws have pan heads, except the flush rack-ear screws.'), 940, yy-10, 690, 10)
+    paragraph(c, TEXT.get('hardware_note','Sixteen M3 press nuts on the crossbar are included. Custom printed supports and their screws are separate. Metric M3 x 0.5 / M4 x 0.7 threads; the motherboard uses #6-32. Large-flange rivets hold the front and rear mesh; four 97525A218 rivets join the rear frame to the body. Machine screws have pan heads, except the flush rack-ear screws.'), 940, yy-10, 690, 10)
     paragraph(c, 'Scope: chassis structure and modeled assembly hardware. Fans, electronics, AIO mounting screws, brush seals, cable ties and rack rails require a separate installation kit. Fan sizes are given on sheet 5. GPU and backplane quantities are fit references, not a purchasing requirement.', 940, 85, 690, 9)
     crossbar_attachment_diagram(c)
     paragraph(c, 'Quantities cover one selected configuration. Crossbar captive nuts are included; custom printed supports require separate design and validation.', 45, 72, 830, 10)
@@ -372,7 +372,7 @@ def adapter_hardware(book,parts,report):
     y=680
     for text in ['Two prints, each 209.5 x 240 x 19.95 overall: 11.95 base with eleven 10 diameter bosses, R1.5 at the boss roots; 1 mm center gap. A 5 mm brim gives a 219.5 x 250 footprint on a 256 x 256 print bed. Six walls and solid bosses.',
         'Eight tray fixings: diameter 4.5 through the print, diameter 8 counterbore 3.45 deep, at X25, 209.5, 230.5, 415 and Y220, 420. Steel tray holes diameter 4.22 for M3 press nuts. Coordinates use the assembly origin.',
-        'M3 insert pilots: 4.0 diameter x 6.7 deep from each boss top; 5.7 installed insert length. PCB screws are M3 x 8 with no washer or spacer. Actual print shrinkage and insert fit require a coupon.',
+        'M3 insert pilots: 4.0 diameter x 6.7 deep from each boss top; 5.7 installed insert length. PCB screws are M3 x 8. Actual print shrinkage and insert fit require a coupon.',
         'Use unfilled flame-retardant PC with documented temperature capability. Conductive carbon-filled filament is unsuitable beneath exposed PCB circuitry. Hot creep and fire qualification are not established by CAD.',
         'Print last. Boss height = measured tray top to bracket-shelf top, minus 104.86, minus the measured slot-floor height (3.40 nominal), minus the measured PCB thickness (2.50 nominal). The eleven PCB holes are photo estimates, about +/-1 mm: measure the actual board before printing.']:
         y=paragraph(c,text,1000,y,600,11)
@@ -386,7 +386,7 @@ def adapter_hardware(book,parts,report):
     rows=[('94459A140','M3 x 0.5 brass heat-set insert, 5.7 installed length; eleven per adapter pair.'),
           TEXT.get('nut_row',('95185A530 / 95185A590','M3 / M4 self-clinching nuts; 4.22 / 5.41 installation holes, +0.08/-0.00. Fit with a press before closing the assembly.')),
           ('92725T3','Pre-perforated steel: 0.9144 thick, hexagonal 6.35 openings, 79% nominal open area.'),
-          ('M4 x 6 standoffs',TEXT.get('standoff_row','Self-clinching standoffs (PEM SO-M4-6) in 7.14 +0.08/-0.00 holes, flanges on the fan side. Cover screws M4 x 6; no washers or spacers.')),
+          ('M4 x 6 standoffs',TEXT.get('standoff_row','Self-clinching standoffs (PEM SO-M4-6) in 7.14 +0.08/-0.00 holes, flanges on the fan side. Cover screws M4 x 6.')),
           ('Metric screw families',TEXT.get('screw_row','ISO 7045 M3 panel screws; ISO 7046-1 M4 x 10 countersunk rack-ear screws; M3 x 12 adapter screws. Motherboard, PSU and radiator threads are the exceptions.'))]
     for a,b in rows:
         c.setFont('Helvetica-Bold',11);c.drawString(865,y,a);y=paragraph(c,b,865,y-17,740,10)
@@ -617,9 +617,9 @@ def cover_text(report,parts):
             (frame_y,1.5+6,4.4),(frame_y,6,4),
             [((frame_y-1.2,0),'M4 x 6 screw',315,263),((frame_y+.75,60),'1.5 frame',405,263),((seat+.45,74),'0.914 mesh',490,263),((seat+3,-45),'M4 x 6 standoff',430,65),((plate/2,65),f'{fmt(plate)} fan plate',570,263)]),
         cover_steps=[
-            f"3. Insert each large-flange rivet from the mesh side through mesh and frame, then pull it. The 9.5 mm head bridges the mesh openings, so no washer is needed. Factory head faces the fans; formed tail faces outside.",
+            f"3. Insert each large-flange rivet from the mesh side through mesh and frame, then pull it. The 9.5 mm head bridges the mesh openings. Factory head faces the fans; formed tail faces outside.",
             f"4. Check a sample joint: nominal grip {cover['grip_stack_mm']}; allowed {fmt(cover['allowed_grip_mm'][0])}-{fmt(cover['allowed_grip_mm'][1])}. Outside tail envelope DIA 6.5 x 3; final shape depends on setting.",
-            f'5. Mount the riveted cover with {screws} M4 x 6 screws into the standoffs in the fan plate. For fan access, remove these screws and lift off the cover. Nothing else comes loose.',
+            f'5. Mount the riveted cover with {screws} M4 x 6 screws into the standoffs in the fan plate. For fan access, remove these screws and lift off the cover.',
             'Stock openings need no machining except to clear fasteners. Rivets hold the mesh permanently; cover screws attach the assembly to the fan plate.'])
 
 
@@ -630,22 +630,22 @@ def module_text(report,parts):
     axis_z=sv['custom_support_interface']['hole_centres_local_mm'][0][2]
     by={p['name']:bounds(p['shape']) for p in parts}
     frame_y=by['Front_full_face_mesh_clamping_frame'][1];head_y=min(b[1] for n,b in by.items() if n.startswith('Front_frame_M4x6_'))
-    flange_y=by['Upper_module_U_body_with_cable_passages'][4]
+    behind={k:by[n][4]-485 for k,n in dict(wall='Upper_module_U_body_with_cable_passages',lid='Upper_module_lid_with_rear_tabs',cap='Rear_MCIO_removable_folded_brush_cap').items()}
     screw_y=rc['wall_screws_yz_mm'][0][0]
     return dict(ear='Front_corner_angle_left',
         ear_text='Front corner angle, fixed to its own wall. The flat .074 in front plate is also the rack face; its slots suit EIA holes. Use rated rails or shelf for chassis weight.',
         crossbar_text=f'Remove four top M4 x 8 screws to lift the crossbar. Bar centered above cable angles at Y148.2; rear face Y{fmt(yb)} leaves {fmt(gap)} to GPU noses; ledges end at Y{fmt(ledge)}. Sixteen M3 nuts, one pair per GPU, accept custom printed supports.',
-        footprint=f"Nominal footprint 440 W x 485 D; height 221.75. Rear frame flanges and wall ends reach {fmt(flange_y-485)} behind the body; module cable cap reaches 18.38. Rack face 482.6 W. Front frame projects {fmt(-frame_y)}; front fastener envelopes reach {fmt(-head_y)}.",
+        footprint=f"Nominal footprint 440 W x 485 D; height 221.75. Rear frame and wall ends reach {fmt(behind['wall'])} behind the floor; lid tabs reach {fmt(behind['lid'])} and the cable cap {fmt(behind['cap'])}. Rack face 482.6 W. Front frame projects {fmt(-frame_y)}; front fastener envelopes reach {fmt(-head_y)}.",
         order='Assembly order (SendCutSend build): rivet the sill to the floor from below and the meshes to their frames. Bolt the module to the cut RM53-502 lid. Screw on the side angles, corner angles, rear frame and front plate. On a bench, fit prints, PCB, GPUs, rear panel and shelf to the tray. Seat the cartridge, connect cables, then fit crossbar, lid and front cover.',
-        service='Cartridge service: remove lid and crossbar, disconnect cables, release two front M4 and four rear M4 screws, then lift. The rear mesh frame and brush entry stay installed. For PCB service, remove GPUs and eleven top M3 x 8 screws. There are no loose spacers, washers or shims.',
+        service='Cartridge service: remove lid and crossbar, disconnect cables, release two front M4 and four rear M4 screws, then lift. The rear mesh frame and brush entry stay installed. For PCB service, remove GPUs and eleven top M3 x 8 screws.',
         shelf='Separate .074 in shelf: 21 M3 holes tapped by SendCutSend, draw 2.6. One screw and one tab join it to the panel.',
         toe='Panel laps behind the tray flange, whose 13.2 wide notches take the bracket toes. Five 4 x 7 slots at Z251.1 (tray) and four 5.5 x 8 slots at Z234 (sill). Seat the cards, set the shelf on the brackets, then tighten.',
-        entry='Rear MCIO opening is 140 x 33.9 below the cap web with the cap removed. The rear screen and entry frame stay installed. Base M3 x 5 screws enter tapped frame holes; cap M3 x 8 screws enter SendCutSend nuts on the frame front face.',
+        entry='Rear MCIO opening is 140 wide, 35 high with the cap removed and 23 high with it fitted. The rear screen and entry frame stay installed. Base M3 x 5 screws enter tapped frame holes; cap M3 x 8 screws enter SendCutSend nuts on the inner face of the frame.',
         crossbar_section=(sv['channel_mm'][2],round(axis_z,3)),
         crossbar_origin=f"Local origin: lower-front-left of bar. First pair X53.715 / 65.715; axes Z{fmt(axis_z)}, Y{fmt(yb-ya)}. Bar 431 x {fmt(yb-ya)} x {fmt(sv['channel_mm'][2])}.",
-        hardware_note='SendCutSend installs every self-clinching nut and standoff, including the sixteen crossbar nuts. Custom printed supports and their screws are separate. Metric M3 x 0.5 / M4 x 0.7 threads. Large-flange rivets hold the front and rear mesh without washers; five aluminum rivets 97447A801 join the rear sill to the floor.',
+        hardware_note='SendCutSend installs every self-clinching nut and standoff, including the sixteen crossbar nuts. Custom printed supports and their screws are separate. Metric M3 x 0.5 / M4 x 0.7 threads. Large-flange rivets hold the front and rear mesh; five aluminum rivets 97447A801 join the rear sill to the floor.',
         nut_row=('SendCutSend M3 / M4 nuts','Self-clinching nuts installed by SendCutSend (PEM S-M3-0 / S-M4-0 class) in 4.22 / 5.41 holes. Holes tapped by SendCutSend are drawn 2.6 for M3.'),
-        standoff_row=('Installed by SendCutSend: self-clinching standoffs (PEM SO-M4-6 class) in 7.14 holes in the front plate. Cover screws M4 x 6; no washers or spacers.'),
+        standoff_row=('Installed by SendCutSend: self-clinching standoffs (PEM SO-M4-6 class) in 7.14 holes in the front plate. Cover screws M4 x 6.'),
         screw_row='ISO 7045 M3 and M4 pan-head screws; M3 x 12 adapter screws. Radiator and fan threads are supplier-controlled exceptions.',
         mesh_note='Diameter 3.3 rivet holes. Notch the upper outer corners as drawn, to clear the lid tabs. Deburr.',
         fan_title='Front plates and removable stock mesh',
@@ -653,12 +653,12 @@ def module_text(report,parts):
         crossbar_top='Top slots 4.5 x 9.5 at X12 / 24 / 416 / 428, Y148.2; +/-2.5 mm along the bar.',
         crossbar_rear=f'Rear face: 16 holes diameter 4.22; pairs 12 apart, pitch 40.64. Installed Y{fmt(yb)}; GPU noses Y200.4: gap {fmt(gap)}.',
         joint=dict(title='Rear frame screwed to the body walls',fastener='Rear_frame_M3x6_left_387.5',depth=24,limit=rc['cartridge_rear_y_mm']['side_returns'],
-            labels=[((.75,496),'Body wall, .059 in',18,70,.3),((3,screw_y),'Frame flange: M3 tapped by SendCutSend, draw 2.6',18,40,.46),
-                    ((-1.5,screw_y+2),'M3 x 6 through DIA 4.5 wall hole',250,277,.28),((18,492.5),'.074 in rear frame, R1.6 inside bend',390,135,.2)],
-            text=(f"Top section through the lower left screw; right side mirrors it. The frame carries a {fmt(rc['return_width_mm'])} mm rearward flange on each side. "
+            labels=[((.75,487),'Body wall, .059 in',18,40,.3),((3,screw_y),'Frame flange: M3 tapped by SendCutSend, draw 2.6',18,70,.3),
+                    ((-1.5,screw_y+2),'M3 x 6 through DIA 4.5 wall hole',250,175,.28),((18,504.5),'.074 in rear frame, R1.6 inside bend',390,250,.2)],
+            text=(f"Top section through the lower left screw; right side mirrors it. The frame face is level with the wall ends and carries a {fmt(rc['return_width_mm'])} mm forward flange on each side and a matching lip along the bottom. "
                   f"Four M3 x 6 screws at Y{fmt(screw_y)}, Z{fmt(rc['wall_screws_yz_mm'][0][1])} / {fmt(rc['wall_screws_yz_mm'][1][1])} pass through the walls into threads in the flanges. "
-                  f"The body has no rear bends or nuts. Rivet the mesh to the frame first. Push the frame rearward in its holes, then tighten. "
-                  f"Cartridge rear Y{fmt(rc['cartridge_rear_y_mm']['side_returns'])}; mesh rivet tails Y{fmt(rc['rivet_tail_front_y_mm'])}; frame front Y{fmt(rc['rear_frame_inner_y_mm'])}. "
+                  f"The body has no rear bends or nuts. Rivet the mesh to the frame first. Set the frame face level with the wall ends, then tighten. "
+                  f"Cartridge rear Y{fmt(rc['cartridge_rear_y_mm']['side_returns'])}; mesh rivet tails Y{fmt(rc['rivet_tail_front_y_mm'])}; frame flange tips Y{fmt(rc['flange_tip_y_mm'])}; frame face Y{fmt(rc['frame_face_y_mm'])}. "
                   'Worst-case clearances: scs-stackups.json.')))
 
 

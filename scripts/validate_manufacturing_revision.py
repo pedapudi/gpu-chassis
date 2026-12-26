@@ -38,6 +38,8 @@ def run(base,out,variant):
             seen.add(pair)
             # Native thread envelopes may overlap their explicit threaded host.
             if p.get('thread_host')==q['name'] or q.get('thread_host')==p['name']:continue
+            # The external cable crosses its brushes and shares a socket with the internal cable it replaces; validate_rear_rivets.py checks its route.
+            if {p['group'],q['group']} in ({'external_route','brush'},{'external_route','mcio'}):continue
             vol=overlap(p['shape'],q['shape'])
             if vol<1e-3:continue
             old=overlap(prior[p['name']]['shape'],prior[q['name']]['shape']) if p['name'] in prior and q['name'] in prior else 0

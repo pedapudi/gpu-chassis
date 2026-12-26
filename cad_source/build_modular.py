@@ -187,11 +187,14 @@ def build_modular(full_parts,out,return_parts=False,intake='3x140',exports=True)
  for x,y in mounting:
   add(f'Module_to_lid_M4x8_{x}_{y}',screw((x,y,bottom+1.5),(0,0,-1),'M4',8),'module_mounts','#304553')
   add(f'RM53_502_lid_M4_rivet_nut_{x}_{y}',union([cyl(x,y,220,4.75,1),cyl(x,y,210,3,10)]).cut(cyl(x,y,209,2,13)),'module_mounts','#b39451')
-  parts[-1]['specification']='M4 flat-flange rivet nut, steel, 10 long max; grip range to suit the measured RM53-502 lid'
+  parts[-1]['specification']='M4 flat-flange rivet nut, steel, 10 long max; grip range must include the 1.0 mm RM53-502 lid'
   parts[-2]['thread_host']=parts[-1]['name']
  # This is a size reference, not a reverse-engineered OEM chassis or motherboard layout.
  # Its walls stop at Z219, under the 1 mm lid.
- ref=union([box(0,0,0,W,D,1.5),box(0,0,1.5,1.5,D,217.5),box(438.5,0,1.5,1.5,D,217.5),box(0,0,1.5,W,1.5,217.5),box(0,483.5,1.5,W,1.5,217.5)])
+ # The four inward shelf tabs that remain after its upper brackets are removed are scaled from the
+ # orthographic views in the RM53-502 manual (page 6), which reproduce its 440 x 220 x 485 size within 0.5 mm.
+ tabs=[box(x,y,207,w,l,1) for x,w,y,l in ((1.5,20.1,75.3,137.9),(1.5,20.1,250.9,137.9),(420.8,17.7,101.1,119.7),(420.8,17.7,277.,119.8))]
+ ref=union([box(0,0,0,W,D,1.5),box(0,0,1.5,1.5,D,217.5),box(438.5,0,1.5,1.5,D,217.5),box(0,0,1.5,W,1.5,217.5),box(0,483.5,1.5,W,1.5,217.5)]+tabs)
  add('RM53_502_440x485x220_open_body_SIZE_REFERENCE_ONLY',ref,'oem_reference','#728392','reference')
  add('OEM_rear_fan_cage_530mm_total_depth_keepout',box(0,485,0,W,45,220),'oem_cage','#cb843c','clearance',False)
  # Individual preterminated cables pass through both aligned openings; all unplug before tray lift.
@@ -207,7 +210,8 @@ def build_modular(full_parts,out,return_parts=False,intake='3x140',exports=True)
  for i in range(len(gpu_geometry.GPU_POSITIONS)):
   p=next(p for p in full_parts if p['name']==f'GPU_{i+1}_nose_power_plug_envelope')
   c=p['shape'].Center();px=c.x;pz=c.z+lift;nose=c.y+11
-  sx=440-(24+(i%5)*16);sy=137.2+(i//5)*19;lane=113.2+(i//5)*18
+  # The outer lane keeps 2.8 mm from the case's shelf tab at X420.8.
+  sx=440-(28+(i%5)*16);sy=137.2+(i//5)*19;lane=113.2+(i//5)*18
   points=[(sx,sy,190),(sx,sy,250.25+(i//5)*16),(px,lane,253.25+(i//5)*16),(px,lane,pz-22),(px,nose-57,pz),(px,nose-22,pz)]
   add(f'GPU_{i+1}_paired_power_service_stub',tube(points,6),'power','#cb843c','reference')
  add('External_MCIO_rear_entry_optional_route',tube([(220,540,390+rise),(220,460,390+rise),(220,180,390+rise),(330,180,350),(330,180,273.2),(333,193.7,273.2)],3),'external_route','#337f89','clearance',False)
@@ -231,9 +235,11 @@ def build_modular(full_parts,out,return_parts=False,intake='3x140',exports=True)
     if overlap(s,q['shape'])>1e-4:hits.append([p['name'],q['name']])
   motion.append(dict(lift_mm=dz,intersections=hits))
  route_hits=[]
+ # Routes must also clear the purchased case, whose shelf tabs reach under the floor passages.
+ route_obstacles=fixed+[p for p in parts if p['group']=='oem_reference']
  for p in parts:
   if p['group'] not in ('mcio','power','external_route'):continue
-  for q in fixed:
+  for q in route_obstacles:
    if overlap(p['shape'],q['shape'])>1e-4:route_hits.append([p['name'],q['name']])
  signal_power_hits=[]
  for p in parts:

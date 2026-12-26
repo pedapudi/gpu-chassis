@@ -6,7 +6,6 @@ The output directory must be new. Source files are never removed or overwritten.
 import collections
 import csv
 import hashlib
-import html
 import itertools
 import json
 import shutil
@@ -95,14 +94,6 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
-def part_page(path, rows, parent):
-    links = []
-    for row in rows:
-        stl = ' · <a href="'+html.escape(row['stl'])+'">Print STL</a>' if row.get('stl') else ''
-        links.append('<li><a href="'+html.escape(row['file'])+'">'+html.escape(row['step_part'].replace('_', ' '))+'</a> — quantity '+str(row['quantity'])+(' (optional)' if row.get('optional') else '')+stl+'</li>')
-    path.write_text('<!doctype html><meta charset="utf-8"><title>Chassis part STEP files</title><style>body{font:16px system-ui;max-width:1000px;margin:40px auto;padding:20px}li{margin:12px 0}a{color:#176483}</style><a href="'+parent+'">3D viewer and drawings</a><h1>Chassis part STEP files</h1><p>One file per distinct manufactured part. Quantities count installed occurrences, including optional parts. STEP files use local part coordinates; complete assemblies retain every installed position.</p><ul>'+''.join(links)+'</ul>')
-
-
 def consolidate(source, output):
     assert source.resolve() != output.resolve()
     assert not output.exists(), 'Choose a fresh output directory'
@@ -179,9 +170,6 @@ def consolidate(source, output):
             item['occurrences'].append(row['part'])
         inventory = [{**r, 'occurrences':'; '.join(r['occurrences'])} for r in grouped.values()]
         write_csv(output/variant/'parts-catalog.csv', inventory)
-        page_rows = [{**r, 'file':'../'+r['file'],
-                      'stl':'../'+r['file'][:-5]+'.stl' if r['step_part'].startswith('Printed_') else ''} for r in inventory]
-        part_page(output/variant/'parts/index.html', page_rows, '../interactive_model.html')
         model_path = output/variant/'model.js'
         text = model_path.read_text()
         prefix, suffix = 'window.chassisModel=', ';window.modelReady();'
